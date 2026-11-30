@@ -281,16 +281,15 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                                 ₹{mrp ? mrp.toLocaleString('en-IN') : 'Contact Store'}
                               </div>
                             ) : netRateInfo ? (
-                              <div>
-                                <div className="font-black text-sm text-emerald-700 flex items-center justify-end gap-1">
-                                  <span className="text-[8px] bg-emerald-100 text-emerald-800 font-black px-1 py-0.2 rounded border border-emerald-300">
-                                    NET
-                                  </span>
-                                  ₹{netRateInfo.netPrice.toLocaleString('en-IN')}
+                              <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                <div className="text-right">
+                                  <span className="text-[8px] font-black text-blue-900/60 uppercase mr-0.5">DP</span>
+                                  <span className="font-black text-sm text-blue-950">₹{dealerPrice ? dealerPrice.toLocaleString('en-IN') : 0}</span>
                                 </div>
-                                <span className="text-[8px] font-bold text-gray-400 line-through block -mt-0.5">
-                                  DP: ₹{dealerPrice ? dealerPrice.toLocaleString('en-IN') : 0}
-                                </span>
+                                <div className="bg-emerald-50 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded flex items-center gap-1 font-black text-xs shadow-xs">
+                                  <span className="text-[8px] uppercase text-emerald-700 font-black">NET RATE</span>
+                                  <span className="font-black text-emerald-700">₹{netRateInfo.netPrice.toLocaleString('en-IN')}</span>
+                                </div>
                               </div>
                             ) : (
                               <div>
