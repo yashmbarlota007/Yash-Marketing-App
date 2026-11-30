@@ -555,9 +555,12 @@ function MainApp() {
         }
       }
 
+      const rawReward = targetScheme.reward || "Free Gift Reward Unlocked!";
+      const displayReward = (/^\d+/.test(rawReward) || /free/i.test(rawReward)) ? rawReward : `1 Free ${rawReward}`;
+
       const payload = {
         title: targetScheme.message || targetScheme.target || "Special Offer Scheme",
-        reward: targetScheme.reward || "Free Gift Reward Unlocked!",
+        reward: displayReward,
         target: targetScheme.target || "",
         minQty: targetScheme.minQty || 0,
         img: img || 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378',
