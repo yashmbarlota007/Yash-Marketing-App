@@ -204,10 +204,16 @@ export default function OffersView(props) {
     });
     setCart(updated);
     
-    if (window.confetti) {
+    if (globalProps && typeof globalProps.triggerCelebrationModal === 'function') {
+      globalProps.triggerCelebrationModal({
+        title: "Velocity Boss + Airpods Gifting Combo",
+        reward: "10 Pairs Combo @ ₹400/pair (You Save ₹" + modalSavings + "!)",
+        img: CAMPAIGN_HERO_IMAGES['combo_velocity'],
+        netRateText: "Combo Rate: ₹400/pair"
+      });
+    } else if (window.confetti) {
       window.confetti({ particleCount: 200, spread: 90, origin: { y: 0.5 } });
     }
-    alert("✅ 10 Pairs Combo Added Successfully!");
     setShowProductsModal(false);
   };
 
