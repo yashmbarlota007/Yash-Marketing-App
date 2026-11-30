@@ -102,7 +102,7 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
   };
 
   return (
-    <div className="max-w-2xl mx-auto p-3 pb-32 min-h-screen bg-gray-50 text-gray-800">
+    <div className="max-w-2xl mx-auto p-3 pb-[200px] min-h-screen bg-gray-50 text-gray-800">
       
       {/* 🔝 TOP NAVIGATION & TITLE BAR */}
       <div className="bg-white p-3.5 rounded-2xl shadow-sm border border-gray-200 mb-3 sticky top-14 z-30 flex flex-col gap-2.5">
