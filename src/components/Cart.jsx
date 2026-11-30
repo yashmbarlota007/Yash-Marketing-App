@@ -147,6 +147,45 @@ export function Cart(props) {
            String(s.reward || '').toUpperCase().includes('COMBO');
   };
 
+  // 🎁 OFFER & SCHEME PRODUCTS: Receive scheme rewards/freebies, ZERO extra wholesale/cash discounts
+  const isItemUnderOffer = (item) => {
+    if (!item) return false;
+    const name = String(getProp(item, "ProductName") || item.ProductName || "").toLowerCase();
+    const brand = String(getProp(item, "Brand") || item.Brand || "").toLowerCase();
+    const type = String(getProp(item, "Type") || getProp(item, "Category") || "").toLowerCase();
+
+    // Check combo scheme products
+    if (name.includes('boss') || name.includes('velocity airpods')) {
+      return true;
+    }
+
+    // Check against all active schemes
+    const matchesScheme = safeSchemes.some(sch => {
+      const targetStr = String(sch.target || "").toLowerCase();
+      if (!targetStr) return false;
+      const targets = targetStr.split(",").map(t => t.trim()).filter(Boolean);
+      return targets.some(t => {
+        if (!t) return false;
+        return name.includes(t) || brand.includes(t) || type.includes(t);
+      });
+    });
+
+    if (matchesScheme) return true;
+
+    // Direct matches for campaign hero items
+    if (brand.includes('velocity') && (name.includes('wave') || name.includes('airpods') || name.includes('pods') || name.includes('boss'))) {
+      return true;
+    }
+    if (name.includes('a325') || (name.includes('65w') && name.includes('cable'))) {
+      return true;
+    }
+    if (brand.includes('hikvision') || name.startsWith('hv ') || name.includes('hikvision')) {
+      return true;
+    }
+
+    return false;
+  };
+
   const safeSchemes = Array.isArray(schemes) ? schemes : [];
   const nonComboSchemes = safeSchemes.filter((s) => !isComboScheme(s));
   
@@ -231,6 +270,20 @@ export function Cart(props) {
   const regularNonComboAmount = Math.max(0, regularTotalAmount - totalComboValue);
   const nonComboAmount = regularNonComboAmount;
 
+  // 🚫 Zero discounts on Offer Products: Only regular non-offer, non-smartphone accessories qualify for discounts!
+  const discountableRegularAmount = cartItems.reduce((acc, item) => {
+    if (!isItemSmartphone(item) && !isItemUnderOffer(item)) {
+      const price = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
+      return acc + (price * getNum(item.qty));
+    }
+    return acc;
+  }, 0);
+
+  const offerItemsAmount = Math.max(0, regularNonComboAmount - discountableRegularAmount);
+  const offerItemsQty = cartItems
+    .filter(i => !isItemSmartphone(i) && isItemUnderOffer(i))
+    .reduce((a, c) => a + getNum(c.qty), 0);
+
   const safeDiscounts = Array.isArray(discounts) ? discounts : [];
   var sortedDiscountsDesc = [...safeDiscounts].map((d) => {
     return { minAmount: getNum(d.minAmount), percent: getNum(d.percent) };
@@ -246,9 +299,10 @@ export function Cart(props) {
     } 
   }
   
-  // 🚫 Smartphone items receive ZERO bulk discount and ZERO cash discount!
-  const potentialBulkDiscount = regularNonComboAmount > 0 ? Math.round(regularNonComboAmount * (potentialBulkPercent / 100)) : 0;
-  const regularAfterPotentialBulk = Math.max(0, regularNonComboAmount - potentialBulkDiscount);
+  // 🚫 Smartphone items, Combo items, and Offer items receive ZERO wholesale/cash/target discounts!
+  // Slabs & cash discounts apply strictly to regular non-offer accessories!
+  const potentialBulkDiscount = discountableRegularAmount > 0 ? Math.round(discountableRegularAmount * (potentialBulkPercent / 100)) : 0;
+  const regularAfterPotentialBulk = Math.max(0, discountableRegularAmount - potentialBulkDiscount);
   const potentialCashDiscount = regularAfterPotentialBulk > 0 ? Math.round(regularAfterPotentialBulk * 0.02) : 0;
 
   const isNoDiscountMode = paymentMode === 'NO_DISCOUNT';
@@ -267,17 +321,17 @@ export function Cart(props) {
   });
 
   // 🎯 Target Achievement Bonus Calculation (+2% for Monthly, +2% for Quarterly, up to +4%)
-  // 🚫 Target discount applies ONLY to regular accessories! Zero target discount on smartphones!
+  // 🚫 Target discount applies ONLY to regular non-offer accessories! Zero target discount on offer products & smartphones!
   const targetBonusPercent = Number(targetStats.targetDiscountPercent) || (
     ((targetStats.monthlyUnlocked || (targetStats.monthlyTarget > 0 && targetStats.monthlyAchieved >= targetStats.monthlyTarget)) ? 2 : 0) +
     ((targetStats.quarterlyUnlocked || (targetStats.quarterlyTarget > 0 && targetStats.quarterlyAchieved >= targetStats.quarterlyTarget)) ? 2 : 0)
   );
 
-  const targetDiscountAmount = (targetBonusPercent > 0 && regularNonComboAmount > 0)
-    ? Math.round(regularNonComboAmount * (targetBonusPercent / 100))
+  const targetDiscountAmount = (targetBonusPercent > 0 && discountableRegularAmount > 0)
+    ? Math.round(discountableRegularAmount * (targetBonusPercent / 100))
     : 0;
 
-  const regularFinalAmount = Math.max(0, totalComboValue + (regularNonComboAmount - bulkDiscountAmount - cashDiscountAmount - targetDiscountAmount) + totalFreebieCost);
+  const regularFinalAmount = Math.max(0, totalComboValue + offerItemsAmount + (discountableRegularAmount - bulkDiscountAmount - cashDiscountAmount - targetDiscountAmount) + totalFreebieCost);
   const finalAmount = regularFinalAmount + smartphoneAmount;
 
   // ==========================================
@@ -376,6 +430,9 @@ export function Cart(props) {
       itemsList.push(`🎁 FREE ITEM: ${rewardStr} (Qty: ${freeQty} @ ₹1 each) - Offer: ${translateOfferText(sch.message, lang)}`);
     });
     
+    if (offerItemsAmount > 0) {
+      itemsList.push(`🎁 SCHEME PRODUCTS: ₹${offerItemsAmount.toLocaleString('en-IN')} (${offerItemsQty} Pcs - Scheme Rewards Applied • 0% Extra Discount)`);
+    }
     if (combosApplied > 0) {
       itemsList.push(`🎁 APPLIED: Combo Offer (${combosApplied}x) - Saved ₹${comboDiscountAmount}`);
     }
@@ -633,6 +690,17 @@ export function Cart(props) {
                 </span>
                 <span className="font-black text-xs text-amber-950">
                   ₹{smartphoneAmount.toLocaleString('en-IN')} <span className="text-[9px] font-bold text-amber-700">(Net • 0% Extra Disc)</span>
+                </span>
+              </div>
+            )}
+            
+            {offerItemsAmount > 0 && (
+              <div className="flex justify-between items-center mt-3 p-2.5 bg-indigo-50/90 rounded-xl border border-indigo-200 shadow-2xs">
+                <span className="font-black uppercase text-[10px] text-indigo-950 flex items-center gap-1.5">
+                  <span>🎁</span> Scheme / Offer Items ({offerItemsQty} Pcs)
+                </span>
+                <span className="font-black text-xs text-indigo-950">
+                  ₹{offerItemsAmount.toLocaleString('en-IN')} <span className="text-[9px] font-bold text-indigo-700">(Scheme Applied • 0% Extra Disc)</span>
                 </span>
               </div>
             )}
