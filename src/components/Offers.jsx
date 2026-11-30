@@ -20,6 +20,33 @@ export default function OffersView(props) {
   const [activeSchemeTitle, setActiveSchemeTitle] = useState("");
   const [activeVariants, setActiveVariants] = useState({});
   const [isComboModal, setIsComboModal] = useState(false);
+
+  // If products are not yet in state, fetch immediately so modals and cards have all live variant data
+  useEffect(() => {
+    if (!products || products.length === 0) {
+      fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), {
+        method: 'POST',
+        body: JSON.stringify({ action: "getProducts" }),
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+      })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res && res.success && Array.isArray(res.data)) {
+          const live = res.data.map(p => {
+            const copy = Object.assign({}, p);
+            const rawPrice = getProp(copy, "DealerPrice") || copy.DealerPrice || copy.rate || copy.price;
+            copy.DealerPrice = getNum(rawPrice);
+            return copy;
+          });
+          if (typeof setProducts === 'function') {
+            setProducts(live);
+          }
+        }
+      })
+      .catch(() => {});
+    }
+  }, [products, setProducts]);
+
   const [activeComboPrice, setActiveComboPrice] = useState(400);
   const [selectedBrand, setSelectedBrand] = useState('ALL');
 
@@ -210,8 +237,8 @@ export default function OffersView(props) {
 
         const effectiveProds = liveMatched.length > 0 ? liveMatched : matchedProds;
         const heroProd = effectiveProds.find(p => getSmartImage(p)) || effectiveProds[0];
-        const heroImg = heroProd ? getSmartImage(heroProd) : null;
-        const dp = heroProd ? getNum(getProp(heroProd, 'DealerPrice') || getProp(heroProd, 'Price') || heroProd.rate || heroProd.price) : 0;
+        const heroImg = (heroProd ? getSmartImage(heroProd) : null) || CAMPAIGN_HERO_IMAGES[groupKey] || 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378';
+        const dp = (heroProd ? getNum(getProp(heroProd, 'DealerPrice') || getProp(heroProd, 'Price') || heroProd.rate || heroProd.price) : 0) || DEFAULT_CAMPAIGN_DPS[groupKey] || 0;
         const brand = heroProd ? String(getProp(heroProd, 'Brand') || 'OFFER').toUpperCase() : (targetStr.includes('boat') ? 'BOAT' : targetStr.includes('velocity') ? 'VELOCITY' : 'EXCLUSIVE');
 
         let title = sch.message;
@@ -382,16 +409,18 @@ export default function OffersView(props) {
                 
                 {/* 🖼️ PHOTOGENIC PRODUCT HERO IMAGE */}
                 <div className="w-24 h-24 sm:w-28 sm:h-28 bg-gradient-to-tr from-gray-50 via-white to-slate-50 rounded-2xl p-2 shrink-0 border border-gray-200 flex items-center justify-center relative shadow-inner">
-                  {card.heroImg ? (
-                    <img 
-                      src={card.heroImg} 
-                      alt={card.title}
-                      className="w-full h-full object-contain drop-shadow-sm"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="text-3xl">📦</div>
-                  )}
+                  <img 
+                    src={card.heroImg || CAMPAIGN_HERO_IMAGES[card.key] || 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378'} 
+                    alt={card.title}
+                    className="w-full h-full object-contain drop-shadow-sm transition-transform duration-300 hover:scale-105"
+                    loading="eager"
+                    onError={(e) => {
+                      const fb = CAMPAIGN_HERO_IMAGES[card.key];
+                      if (fb && e.target.src !== fb) {
+                        e.target.src = fb;
+                      }
+                    }}
+                  />
 
                   {/* Floating Badge on Image */}
                   <span className={`absolute -top-1.5 -left-1.5 bg-gradient-to-r ${card.badgeGradient} text-white text-[8px] font-black px-2 py-0.5 rounded-full shadow-md uppercase tracking-wider border border-white/60`}>
