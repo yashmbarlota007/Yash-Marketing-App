@@ -314,8 +314,8 @@ export default function OffersView(props) {
           badgeGradient = "from-cyan-600 via-blue-600 to-indigo-700";
         } else if (groupKey === 'hikvision') {
           title = "Hikvision Pen Drives & Memory Cards";
-          subtitle = "Buy 25 Pcs get Raincoat • Buy 60 Pcs get VIP Trolley Bag (₹9999/-)";
-          badge = "🎁 FREE VIP BAG / RAINCOAT";
+          subtitle = "Buy 25 Pcs get 1 Free Raincoat • Buy 60 Pcs get 1 Free VIP Trolley Bag (₹9999/-)";
+          badge = "🎁 1 FREE VIP BAG / RAINCOAT";
           badgeGradient = "from-slate-800 via-gray-900 to-black";
         }
 
@@ -348,6 +348,23 @@ export default function OffersView(props) {
 
       let netPrice = existingCard.dp > 0 && freeQty > 0 ? Math.round((existingCard.dp * minQty) / (minQty + freeQty)) : null;
 
+      // Clean reward name and format gift text
+      const rawReward = String(sch.reward || '').trim();
+      let giftText = "🎁 1 Free Gift";
+      if (freeQty > 0) {
+        giftText = `🎁 ${freeQty} Free Pcs`;
+      } else if (rawReward) {
+        let clean = rawReward.replace(/^(1\s*|free\s*)+/i, '').trim();
+        if (clean.toLowerCase().includes('vip trolley')) {
+          clean = 'VIP Trolley Bag';
+        }
+        giftText = `🎁 1 Free ${clean}`;
+      }
+
+      const slabLabel = freeQty > 0 
+        ? `Buy ${minQty} Get ${freeQty} Free` 
+        : `Buy ${minQty} Pcs`;
+
       existingCard.slabs.push({
         scheme: sch,
         minQty,
@@ -355,7 +372,8 @@ export default function OffersView(props) {
         message: sch.message,
         freeQty,
         netPrice,
-        label: freeQty > 0 ? `Buy ${minQty} Get ${freeQty} Free` : (sch.reward || `Min ${minQty} Pcs`)
+        label: slabLabel,
+        giftText: giftText
       });
     });
 
@@ -521,7 +539,7 @@ export default function OffersView(props) {
                         {slab.netPrice ? (
                           <span className="font-black text-[11px] text-emerald-700 mt-0.5">Net: ₹{slab.netPrice}/pc</span>
                         ) : (
-                          <span className="font-extrabold text-[10px] text-indigo-700 mt-0.5">🎁 Free Gift</span>
+                          <span className="font-extrabold text-[10px] text-indigo-700 mt-0.5">{slab.giftText || '🎁 1 Free Gift'}</span>
                         )}
                       </div>
                     ))}
@@ -536,7 +554,7 @@ export default function OffersView(props) {
                     <span className="text-gray-500 font-bold">Cart Progress:</span>
                     {isUnlocked ? (
                       <span className="font-black text-emerald-700 flex items-center gap-1">
-                        <span>🎉</span> UNLOCKED! (+{card.primarySlab?.freeQty || 1} Free Pcs)
+                        <span>🎉</span> UNLOCKED! ({card.primarySlab?.freeQty > 0 ? `+${card.primarySlab.freeQty} Free Pcs` : `1 Free ${card.primarySlab?.reward || 'Gift'}`})
                       </span>
                     ) : (
                       <span className="font-black text-blue-900">
