@@ -389,7 +389,7 @@ export default function OffersView(props) {
   // 6. RENDER UI
   // ==========================================
   return (
-    <div className="p-3 sm:p-4 bg-gray-50 min-h-screen pb-[120px] font-sans animate-fade-in relative">
+    <div className="p-3 sm:p-4 bg-gray-50 min-h-screen pb-[200px] font-sans animate-fade-in relative">
       
       {/* 🔝 HEADER BANNER */}
       <div className="mb-4 bg-gradient-to-r from-blue-950 via-indigo-900 to-blue-900 text-white p-4 rounded-3xl shadow-lg border border-blue-800 flex items-center justify-between">
@@ -625,8 +625,8 @@ export default function OffersView(props) {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4">
-              <div className="grid grid-cols-2 gap-4">
+            <div className="flex-1 overflow-y-auto p-4 pb-48">
+              <div className="grid grid-cols-2 gap-4 pb-16">
                 {groupedModalProducts.map((p, idx) => {
                   var name = String(getProp(p, "ProductName") || "Premium Item");
                   var activeItemCode = activeVariants[String(getProp(p, "ItemCode") || "")] || 
