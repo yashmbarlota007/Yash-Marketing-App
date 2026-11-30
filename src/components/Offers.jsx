@@ -2,6 +2,30 @@ import React, { useState, useEffect } from 'react';
 import { t, translateOfferText, translateReward, translateProductName } from '../utils/translations';
 import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate } from '../utils/helpers';
 
+
+// 🎯 VERIFIED HIGH-RESOLUTION HERO PRODUCT IMAGES FOR SCHEME CAMPAIGNS
+export const CAMPAIGN_HERO_IMAGES = {
+  'boat_a325': 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378',
+  'boat_65w': 'https://www.boat-lifestyle.com/cdn/shop/files/Artboard_2_copy_2_4198d185-e790-4939-811a-1d35c6f431ac_900x.jpg?v=1765188185',
+  'boat_astra': 'https://www.boat-lifestyle.com/cdn/shop/files/Frame206_900x.png?v=1780054589',
+  'boat_rockerz': 'https://www.boat-lifestyle.com/cdn/shop/files/Mainimage_46d66019-a3af-4a92-86be-a585c5148652_1500x.png?v=1769674253',
+  'combo_velocity': 'https://m.media-amazon.com/images/I/51CudQHnqtL._SY550_.jpg',
+  'velocity_wave': 'https://m.media-amazon.com/images/I/719lp39lKKL._SY741_.jpg',
+  'velocity_airpods': 'https://m.media-amazon.com/images/I/51CudQHnqtL._SY550_.jpg',
+  'hikvision': 'https://m.media-amazon.com/images/I/711vYqr0R8L._SX679_.jpg'
+};
+
+export const DEFAULT_CAMPAIGN_DPS = {
+  'boat_a325': 199,
+  'boat_65w': 299,
+  'boat_astra': 1249,
+  'boat_rockerz': 699,
+  'combo_velocity': 649,
+  'velocity_wave': 200,
+  'velocity_airpods': 299,
+  'hikvision': 8999
+};
+
 export default function OffersView(props) {
   // ==========================================
   // 1. PROPS & STATE INITIALIZATION
@@ -12,6 +36,7 @@ export default function OffersView(props) {
   var setView = props.setView;
   var lang = props.lang || 'en';
   var globalProps = props.globalProps || {};
+  var setProducts = props.setProducts;
 
   const [schemes, setSchemes] = useState([]);
   const [discounts, setDiscounts] = useState(DEFAULT_DISCOUNTS);
