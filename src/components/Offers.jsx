@@ -21,6 +21,7 @@ export default function OffersView(props) {
   const [activeVariants, setActiveVariants] = useState({});
   const [isComboModal, setIsComboModal] = useState(false);
   const [activeComboPrice, setActiveComboPrice] = useState(400);
+  const [selectedBrand, setSelectedBrand] = useState('ALL');
 
   // ==========================================
   // 2. DATA FETCHING (API CALLS)
@@ -167,78 +168,387 @@ export default function OffersView(props) {
   // 5. RENDER UI
   // ==========================================
   return (
-    <div className="p-4 bg-gray-50 min-h-screen pb-[120px] font-sans animate-fade-in relative">
-      <div className="mb-4">
-        <h2 className="font-black text-gray-900 text-xl tracking-tight">🎁 {t("exclusive_deals_title", lang)}</h2>
-        <p className="text-xs text-gray-500 font-bold mt-0.5">{t("exclusive_deals_desc", lang)}</p>
-      </div>
+  // ==========================================
+  // 5. PHOTOGENIC OFFER CARDS BUILDER
+  // ==========================================
+  const offerCards = React.useMemo(() => {
+    if (!schemes || !Array.isArray(schemes) || schemes.length === 0) return [];
 
-      <div className="mb-6">
-        <h3 className="font-black text-gray-800 text-sm mb-3 uppercase tracking-wider">🎯 {t("active_target_rewards", lang)}</h3>
-        <div className="grid grid-cols-2 gap-3">
-          {schemes.map((sch, i) => {
-            const isCombo = isComboScheme(sch);
-            const progress = isCombo ? { isUnlocked: false, current: 0, required: 10 } : calculateSchemeProgress(cartItems, sch);
+    const cards = [];
 
-            return (
-              <div key={i} className={`bg-white p-3 rounded-2xl shadow-sm border flex flex-col justify-between ${progress.isUnlocked ? 'border-green-400 bg-green-50' : 'border-gray-100'}`}>
-                <div>
-                  <span className={`text-[7px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider inline-block mb-1 ${isCombo ? 'bg-yellow-100 text-yellow-800' : 'bg-blue-100 text-blue-800'}`}>
-                    {isCombo ? t("combo_scheme", lang) : (lang === "mr" ? "विशेष योजना" : lang === "hi" ? "विशेष स्कीम" : sch.type + " Scheme")}
-                  </span>
-                  <h4 className="font-black text-gray-800 text-[10px] leading-snug line-clamp-3">
-                    {translateOfferText(sch.message, lang)}
-                  </h4>
-                  <p className="text-[9px] text-red-600 font-black mt-1 uppercase line-clamp-2">
-                    🎁 {translateReward(sch.reward, lang)}
-                  </p>
-                </div>
-                <div className="mt-2">
-                  <div className="flex justify-between items-end mb-1">
-                    <span className="text-[8px] font-black text-gray-500 uppercase tracking-wide">
-                      {isCombo ? (lang === "mr" ? "पॅकेज" : lang === "hi" ? "पैकेज" : "Package Size") : (lang === "mr" ? "प्रगती" : lang === "hi" ? "प्रगति" : "Progress")}
-                    </span>
-                    <span className={`text-[9px] font-black ${progress.isUnlocked ? 'text-green-600' : 'text-blue-700'}`}>
-                      {isCombo ? (lang === "mr" ? "१० जोड्या" : lang === "hi" ? "१० जोड़ी" : "10 Pairs") : `${progress.current} / ${progress.required}`}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden mb-2">
-                    <div 
-                      className={`${progress.isUnlocked ? 'bg-green-500' : 'bg-blue-600'} h-full transition-all duration-500`} 
-                      style={{ width: isCombo ? '100%' : Math.min((progress.current / progress.required) * 100, 100) + '%' }}
-                    ></div>
-                  </div>
-                  <button 
-                    onClick={() => handleViewItems(sch)}
-                    className={`w-full font-black text-[9px] px-2 py-2 rounded-lg shadow-sm active:scale-95 transition-colors ${progress.isUnlocked ? 'bg-green-600 text-white' : (isCombo ? 'bg-indigo-900 text-white' : 'bg-blue-900 text-white')}`}
-                  >
-                    {progress.isUnlocked ? (lang === "mr" ? "✅ अनलॉक झाले" : lang === "hi" ? "✅ अनलॉक हुआ" : "✅ UNLOCKED") : (isCombo ? (lang === "mr" ? "🛒 कॉम्बो पहा" : lang === "hi" ? "🛒 कॉम्बो देखें" : "🛒 VIEW COMBO") : (lang === "mr" ? "🛒 उत्पादने पहा" : lang === "hi" ? "🛒 सामान देखें" : "🛒 ADD ITEMS"))}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+    schemes.forEach((sch) => {
+      const isCombo = isComboScheme(sch);
+      const targetStr = String(sch.target || '').toLowerCase().trim();
+
+      let groupKey = targetStr;
+      if (isCombo) groupKey = 'combo_velocity';
+      else if (targetStr.includes('velocity neckband wave')) groupKey = 'velocity_wave';
+      else if (targetStr.includes('velocity airpods tws pods')) groupKey = 'velocity_airpods';
+      else if (targetStr.includes('a325')) groupKey = 'boat_a325';
+      else if (targetStr.includes('65w') || targetStr.includes('c to c')) groupKey = 'boat_65w';
+      else if (targetStr.includes('astra')) groupKey = 'boat_astra';
+      else if (targetStr.includes('rockerz') || targetStr.includes('summit')) groupKey = 'boat_rockerz';
+      else if (targetStr.includes('hikvision')) groupKey = 'hikvision';
+
+      let existingCard = cards.find(c => c.key === groupKey);
+      if (!existingCard) {
+        const targets = targetStr.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+        let matchedProds = (products || []).filter(p => {
+          const name = String(getProp(p, 'ProductName')).toLowerCase();
+          const brand = String(getProp(p, 'Brand')).toLowerCase();
+          const type = String(getProp(p, 'Type') || getProp(p, 'Category')).toLowerCase();
+          if (isCombo) {
+            return name.includes('boss') || name.includes('velocity airpods');
+          }
+          return targets.some(t => name.includes(t) || brand.includes(t) || type.includes(t));
+        });
+
+        // Filter in-stock or always-live
+        const liveMatched = matchedProds.filter(p => {
+          const stockVal = getNum(getProp(p, "Stock"));
+          const brandStr = String(getProp(p, "Brand") || "").toUpperCase();
+          const nameStr = String(getProp(p, "ProductName") || "").toUpperCase();
+          const isAlwaysLive = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY") || nameStr.includes("HIKVISION") || nameStr.includes("VELOCITY");
+          return stockVal > 0 || isAlwaysLive;
+        });
+
+        const effectiveProds = liveMatched.length > 0 ? liveMatched : matchedProds;
+        const heroProd = effectiveProds.find(p => getSmartImage(p)) || effectiveProds[0];
+        const heroImg = heroProd ? getSmartImage(heroProd) : null;
+        const dp = heroProd ? getNum(getProp(heroProd, 'DealerPrice') || getProp(heroProd, 'Price') || heroProd.rate || heroProd.price) : 0;
+        const brand = heroProd ? String(getProp(heroProd, 'Brand') || 'OFFER').toUpperCase() : (targetStr.includes('boat') ? 'BOAT' : targetStr.includes('velocity') ? 'VELOCITY' : 'EXCLUSIVE');
+
+        let title = sch.message;
+        let subtitle = "";
+        let badge = "🎁 SPECIAL OFFER";
+        let badgeGradient = "from-emerald-600 via-teal-600 to-emerald-700";
+
+        if (isCombo) {
+          title = "Velocity Boss Neckband + Airpods Gifting Combo";
+          subtitle = "Special Combo Package: 1 Neckband + 1 Airpods Pair @ ₹400/- only";
+          badge = "🔥 COMBO @ ₹400";
+          badgeGradient = "from-amber-500 via-orange-600 to-amber-600";
+        } else if (groupKey === 'boat_a325') {
+          title = "boAt Type-C A325 Braided Fast Cable";
+          subtitle = "Buy 20 Get 20 Free • Buy 50 Get 75 Free";
+          badge = "🔥 BUY 20 GET 20 FREE";
+          badgeGradient = "from-amber-500 via-orange-600 to-red-600";
+        } else if (groupKey === 'boat_rockerz') {
+          title = "boAt Rockerz Bluetooth Neckbands";
+          subtitle = "Summit, 261 Pro, Bold & Strive (Buy any 10 pcs, get 1 Free)";
+          badge = "🎁 BUY 10 GET 1 FREE";
+          badgeGradient = "from-blue-600 via-indigo-600 to-blue-800";
+        } else if (groupKey === 'boat_astra') {
+          title = "boAt Wave Astra Smartwatches";
+          subtitle = "Astra 3, Astra 4 & Astra Neo (Buy any 10 pcs, get 1 Free)";
+          badge = "⌚ BUY 10 GET 1 FREE";
+          badgeGradient = "from-purple-600 via-indigo-600 to-purple-800";
+        } else if (groupKey === 'boat_65w') {
+          title = "boAt 65W Fast Charging Type C to C Cable";
+          subtitle = "Buy 20 get 30 Free boAt A325 Cables (or Buy 50 get 100 Free)";
+          badge = "⚡ BUY 20 GET 30 FREE";
+          badgeGradient = "from-teal-600 via-emerald-600 to-teal-800";
+        } else if (groupKey === 'velocity_wave') {
+          title = "Velocity Neckband Wave";
+          subtitle = "Volume Slabs: Buy 10+1, 15+2, 20+3, 25+5 Free";
+          badge = "🔥 BUY 10+1 TO 25+5 FREE";
+          badgeGradient = "from-rose-600 via-red-600 to-rose-700";
+        } else if (groupKey === 'velocity_airpods') {
+          title = "Velocity Airpods TWS Pods";
+          subtitle = "Velo Pods, Z55, ShinePods & More (Buy 10+1 to 25+5 Free)";
+          badge = "🎧 BUY 10+1 TO 25+5 FREE";
+          badgeGradient = "from-cyan-600 via-blue-600 to-indigo-700";
+        } else if (groupKey === 'hikvision') {
+          title = "Hikvision Pen Drives & Memory Cards";
+          subtitle = "Buy 25 Pcs get Raincoat • Buy 60 Pcs get VIP Trolley Bag (₹9999/-)";
+          badge = "🎁 FREE VIP BAG / RAINCOAT";
+          badgeGradient = "from-slate-800 via-gray-900 to-black";
+        }
+
+        existingCard = {
+          key: groupKey,
+          isCombo,
+          brand,
+          title,
+          subtitle,
+          badge,
+          badgeGradient,
+          heroProd,
+          heroImg,
+          dp,
+          matchedProds: effectiveProds,
+          slabs: []
+        };
+        cards.push(existingCard);
+      }
+
+      const minQty = getNum(sch.minQty);
+      let freeQty = 0;
+      const pcsMatch = String(sch.reward || '').match(/(\d+)\s*(?:pcs|pc)/i);
+      if (pcsMatch) freeQty = parseInt(pcsMatch[1], 10);
+      else if (/^\d+$/.test(String(sch.reward || '').trim())) freeQty = parseInt(sch.reward, 10);
+      if (!freeQty) {
+        const msgMatch = String(sch.message || '').match(/buy\s*(\d+)\s*(?:pcs)?\s*get\s*([a-z0-9\s]*?)(\d+)\s*(?:pcs)?\s*free/i);
+        if (msgMatch) freeQty = parseInt(msgMatch[3], 10);
+      }
+
+      let netPrice = existingCard.dp > 0 && freeQty > 0 ? Math.round((existingCard.dp * minQty) / (minQty + freeQty)) : null;
+
+      existingCard.slabs.push({
+        scheme: sch,
+        minQty,
+        reward: sch.reward,
+        message: sch.message,
+        freeQty,
+        netPrice,
+        label: freeQty > 0 ? `Buy ${minQty} Get ${freeQty} Free` : (sch.reward || `Min ${minQty} Pcs`)
+      });
+    });
+
+    cards.forEach(card => {
+      card.slabs.sort((a, b) => a.minQty - b.minQty);
+      const primarySlab = card.slabs[0];
+      const bestSlab = card.slabs.reduce((best, cur) => (cur.netPrice && cur.netPrice < (best.netPrice || 99999)) ? cur : best, card.slabs[0]);
+
+      card.primarySlab = primarySlab;
+      card.bestSlab = bestSlab;
+      card.primaryNetPrice = primarySlab ? primarySlab.netPrice : null;
+      card.bestNetPrice = bestSlab ? bestSlab.netPrice : null;
+
+      if (card.isCombo) {
+        card.progress = { isUnlocked: false, current: 0, required: 10 };
+      } else {
+        card.progress = calculateSchemeProgress(cartItems, primarySlab ? primarySlab.scheme : card.slabs[0]?.scheme);
+      }
+    });
+
+    return cards;
+  }, [schemes, products, cartItems]);
+
+  // Filtered Cards
+  const filteredCards = React.useMemo(() => {
+    if (selectedBrand === 'ALL') return offerCards;
+    return offerCards.filter(c => c.brand.toUpperCase().includes(selectedBrand.toUpperCase()));
+  }, [offerCards, selectedBrand]);
+
+  // ==========================================
+  // 6. RENDER UI
+  // ==========================================
+  return (
+    <div className="p-3 sm:p-4 bg-gray-50 min-h-screen pb-[120px] font-sans animate-fade-in relative">
+      
+      {/* 🔝 HEADER BANNER */}
+      <div className="mb-4 bg-gradient-to-r from-blue-950 via-indigo-900 to-blue-900 text-white p-4 rounded-3xl shadow-lg border border-blue-800 flex items-center justify-between">
+        <div>
+          <div className="flex items-center gap-1.5 text-xs font-black uppercase text-amber-300 tracking-wider">
+            <span>🔥</span> LIVE DEALER OFFERS & SCHEMES
+          </div>
+          <h2 className="font-black text-white text-lg tracking-tight mt-0.5">
+            {t("exclusive_deals_title", lang)}
+          </h2>
+          <p className="text-[11px] text-blue-200 font-medium mt-0.5">
+            Har offer par DP aur Net Rate check karein aur seedha order karein!
+          </p>
+        </div>
+        <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-2xl shadow-inner border border-white/20 shrink-0">
+          🎁
         </div>
       </div>
 
+      {/* 🏷️ BRAND FILTER PILLS */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-4 scrollbar-none text-[11px] font-black">
+        {['ALL', 'BOAT', 'VELOCITY', 'HIKVISION'].map(b => (
+          <button
+            key={b}
+            onClick={() => setSelectedBrand(b)}
+            className={`px-3 py-1.5 rounded-xl border transition-all whitespace-nowrap ${selectedBrand === b ? 'bg-blue-900 text-white border-blue-900 shadow-sm' : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-100'}`}
+          >
+            {b === 'ALL' ? `All Offers (${offerCards.length})` : b}
+          </button>
+        ))}
+      </div>
+
+      {/* 📸 PHOTOGENIC INTERACTIVE OFFER CARDS LIST */}
+      <div className="flex flex-col gap-3.5 mb-6">
+        {filteredCards.map((card) => {
+          const isUnlocked = card.progress?.isUnlocked;
+          const currentQty = card.progress?.current || 0;
+          const requiredQty = card.progress?.required || card.primarySlab?.minQty || 10;
+          const remainingNeeded = Math.max(0, requiredQty - currentQty);
+
+          return (
+            <div 
+              key={card.key}
+              className={`bg-white rounded-3xl p-4 shadow-sm hover:shadow-md transition-all border flex flex-col gap-3 relative overflow-hidden ${isUnlocked ? 'border-emerald-400 bg-emerald-50/20' : 'border-gray-200'}`}
+            >
+              {/* Top Hero Row: Image + Main Offer Details */}
+              <div className="flex gap-3 items-start">
+                
+                {/* 🖼️ PHOTOGENIC PRODUCT HERO IMAGE */}
+                <div className="w-24 h-24 sm:w-28 sm:h-28 bg-gradient-to-tr from-gray-50 via-white to-slate-50 rounded-2xl p-2 shrink-0 border border-gray-200 flex items-center justify-center relative shadow-inner">
+                  {card.heroImg ? (
+                    <img 
+                      src={card.heroImg} 
+                      alt={card.title}
+                      className="w-full h-full object-contain drop-shadow-sm"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="text-3xl">📦</div>
+                  )}
+
+                  {/* Floating Badge on Image */}
+                  <span className={`absolute -top-1.5 -left-1.5 bg-gradient-to-r ${card.badgeGradient} text-white text-[8px] font-black px-2 py-0.5 rounded-full shadow-md uppercase tracking-wider border border-white/60`}>
+                    {card.badge.split(' ')[0]} {card.badge.split(' ').slice(1, 3).join(' ')}
+                  </span>
+                </div>
+
+                {/* 📝 OFFER TEXT & SIDE-BY-SIDE DP / NET RATE */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span className="text-[9px] font-black uppercase text-blue-900 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                      {card.brand}
+                    </span>
+                    {card.slabs.length > 1 && (
+                      <span className="text-[9px] font-extrabold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                        {card.slabs.length} Slabs
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="font-black text-gray-900 text-sm leading-snug line-clamp-2">
+                    {card.title}
+                  </h3>
+
+                  <p className="text-[10px] text-gray-500 font-bold mt-0.5 line-clamp-1">
+                    {card.subtitle}
+                  </p>
+
+                  {/* 💰 SIDE-BY-SIDE HIGHLIGHTED DP & NET RATE */}
+                  {!globalProps.customerMode && card.dp > 0 && (
+                    <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 mt-1.5">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[9px] font-black text-blue-900/70 uppercase">DP:</span>
+                        <span className="font-black text-base text-blue-950">₹{card.dp}</span>
+                      </div>
+
+                      {card.primaryNetPrice && (
+                        <div className="flex items-baseline gap-1 bg-emerald-50 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-lg shadow-xs">
+                          <span className="text-[8px] font-black uppercase text-emerald-700 tracking-wider">NET RATE</span>
+                          <span className="font-black text-base text-emerald-700">₹{card.primaryNetPrice}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {card.isCombo && (
+                    <div className="mt-1.5 inline-block bg-amber-100 border border-amber-300 text-amber-900 font-black text-[10px] px-2 py-0.5 rounded-lg">
+                      💥 Special Combo: ₹400 for 1 Pair
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 📊 AVAILABLE SLABS PILLS (IF MULTI-TIER) */}
+              {card.slabs.length > 1 && (
+                <div className="bg-slate-50/90 p-2.5 rounded-2xl border border-slate-200/80 flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-[9px] font-black uppercase text-gray-600 tracking-wider">
+                    <span>📊 Scheme Slabs & Rates:</span>
+                    {card.bestNetPrice && card.bestNetPrice < card.primaryNetPrice && (
+                      <span className="text-emerald-700 font-black">Net as low as ₹{card.bestNetPrice}!</span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {card.slabs.map((slab, sIdx) => (
+                      <div key={sIdx} className="bg-white p-2 rounded-xl border border-gray-200/90 shadow-xs flex flex-col justify-between">
+                        <span className="font-extrabold text-[10px] text-gray-800 leading-tight">📦 {slab.label}</span>
+                        {slab.netPrice ? (
+                          <span className="font-black text-[11px] text-emerald-700 mt-0.5">Net: ₹{slab.netPrice}/pc</span>
+                        ) : (
+                          <span className="font-extrabold text-[10px] text-indigo-700 mt-0.5">🎁 Free Gift</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 📈 LIVE CART PROGRESS BAR */}
+              {!card.isCombo && (
+                <div className="bg-white p-2.5 rounded-2xl border border-gray-100 flex flex-col gap-1 shadow-xs">
+                  <div className="flex justify-between items-center text-[10px]">
+                    <span className="text-gray-500 font-bold">Cart Progress:</span>
+                    {isUnlocked ? (
+                      <span className="font-black text-emerald-700 flex items-center gap-1">
+                        <span>🎉</span> UNLOCKED! (+{card.primarySlab?.freeQty || 1} Free Pcs)
+                      </span>
+                    ) : (
+                      <span className="font-black text-blue-900">
+                        {currentQty} / {requiredQty} pcs
+                      </span>
+                    )}
+                  </div>
+                  <div className="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full transition-all duration-500 ${isUnlocked ? 'bg-emerald-500' : 'bg-gradient-to-r from-blue-600 to-indigo-600'}`}
+                      style={{ width: Math.min((currentQty / requiredQty) * 100, 100) + '%' }}
+                    ></div>
+                  </div>
+                  {!isUnlocked && remainingNeeded > 0 && (
+                    <span className="text-[9px] font-extrabold text-amber-800">
+                      ⚡ Add {remainingNeeded} more pcs to unlock free reward!
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* 🛒 INTERACTIVE ACTION BUTTON */}
+              <button 
+                onClick={() => handleViewItems(card.primarySlab?.scheme || card.slabs[0]?.scheme)}
+                className={`w-full font-black text-xs py-3 rounded-2xl shadow-md active:scale-98 transition-all flex items-center justify-center gap-1.5 ${
+                  isUnlocked 
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20' 
+                    : card.isCombo 
+                    ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white shadow-amber-500/20' 
+                    : 'bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-950 hover:from-blue-950 hover:to-indigo-950 text-white shadow-blue-900/20'
+                }`}
+              >
+                <span>🛒</span>
+                <span>{card.isCombo ? 'VIEW COMBO & 1-TAP ADD ›' : 'VIEW ITEMS & ORDER NOW ›'}</span>
+              </button>
+
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 📊 VOLUME DISCOUNT SLABS */}
       {discounts && discounts.length > 0 && (
-        <div>
-          <h3 className="font-black text-gray-800 text-sm mb-3 uppercase tracking-wider">📊 {lang === "mr" ? "मोठ्या खरेदीवर विशेष सूट" : lang === "hi" ? "बड़ी खरीदारी पर विशेष छूट" : "Volume Discount Slabs"}</h3>
-          <div className="grid grid-cols-2 gap-3">
+        <div className="bg-white p-4 rounded-3xl shadow-sm border border-gray-200">
+          <h3 className="font-black text-gray-900 text-sm mb-1 uppercase tracking-wider flex items-center gap-1.5">
+            <span>📊</span> {lang === "mr" ? "मोठ्या खरेदीवर विशेष सूट" : lang === "hi" ? "बड़ी खरीदारी पर विशेष छूट" : "Volume Discount Slabs"}
+          </h3>
+          <p className="text-[10px] text-gray-500 font-bold mb-3">
+            Pure bill amount par seedha extra discount payein!
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
             {discounts.map((d, i) => (
-              <div key={i} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 text-center">
-                <div className="text-[9px] text-gray-400 font-black uppercase">{lang === "mr" ? "किमान ऑर्डर रक्कम" : lang === "hi" ? "न्यूनतम ऑर्डर राशि" : "Min Order Value"}</div>
+              <div key={i} className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/90 text-center">
+                <div className="text-[9px] text-gray-500 font-black uppercase">
+                  {lang === "mr" ? "किमान ऑर्डर रक्कम" : lang === "hi" ? "न्यूनतम ऑर्डर राशि" : "Min Order Value"}
+                </div>
                 <div className="font-black text-blue-950 text-base mt-0.5">
                   ₹{Number(d.minAmount).toLocaleString('en-IN')}
                 </div>
-                <div className="mt-2 bg-green-50 text-green-700 text-xs font-black py-1 px-2 rounded-lg border border-green-100 inline-block">
-                  🎉 {d.percent}% {lang === "mr" ? "अतिरिक्त सूट" : lang === "hi" ? "अतिरिक्त छूट" : "EXTRA OFF"}
+                <div className="mt-1.5 bg-emerald-100 text-emerald-800 text-[10px] font-black py-0.5 px-2 rounded-lg border border-emerald-300 inline-block">
+                  🎉 {d.percent}% EXTRA OFF
                 </div>
               </div>
             ))}
           </div>
         </div>
       )}
+
 
       {showProductsModal && (
         <div className="fixed inset-0 bg-black bg-opacity-70 z-50 flex flex-col justify-end animate-fade-in">
