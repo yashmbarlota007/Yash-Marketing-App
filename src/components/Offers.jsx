@@ -321,11 +321,14 @@ export default function OffersView(props) {
                           const netRateInfo = !globalProps.customerMode ? getProductNetRate(activeVariant || p, schemes) : null;
                           if (netRateInfo) {
                             return (
-                              <div className="mb-2">
-                                <div className="text-[10px] font-bold text-gray-400 line-through">DP: ₹{dealerVal}</div>
-                                <div className="font-black text-lg text-emerald-700 flex items-center gap-1">
-                                  <span className="text-[9px] bg-emerald-100 text-emerald-800 font-black px-1.5 py-0.2 rounded border border-emerald-300">NET</span>
-                                  ₹{netRateInfo.netPrice}
+                              <div className="mb-2 flex items-center flex-wrap gap-x-2 gap-y-1">
+                                <div className="flex items-baseline gap-1">
+                                  <span className="text-[10px] font-black text-blue-900/70 uppercase">DP</span>
+                                  <span className="font-black text-lg text-blue-950">₹{dealerVal}</span>
+                                </div>
+                                <div className="flex items-baseline gap-1 bg-emerald-50 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-lg shadow-xs">
+                                  <span className="text-[9px] font-black uppercase text-emerald-700 tracking-wider">NET RATE</span>
+                                  <span className="font-black text-lg text-emerald-700">₹{netRateInfo.netPrice}</span>
                                 </div>
                               </div>
                             );
