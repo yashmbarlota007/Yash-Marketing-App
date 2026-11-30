@@ -335,6 +335,104 @@ export function getProductSchemes(product, schemes) {
   });
 }
 
+// ⚡ SMART NET RATE CALCULATOR (Calculates effective per-unit net cost for products with active offers)
+export function getProductNetRate(product, schemes) {
+  if (!product || !schemes || !Array.isArray(schemes) || schemes.length === 0) return null;
+
+  const dp = getNum(getProp(product, "DealerPrice") || getProp(product, "Price") || product.rate || product.price);
+  if (!dp || dp <= 0) return null;
+
+  const matchingSchemes = getProductSchemes(product, schemes);
+  if (!matchingSchemes || matchingSchemes.length === 0) return null;
+
+  const slabs = [];
+
+  matchingSchemes.forEach(scheme => {
+    const minQty = getNum(scheme.minQty);
+    if (minQty <= 0) return;
+
+    const rewardStr = String(scheme.reward || '').toLowerCase().trim();
+    const msgStr = String(scheme.message || '').toLowerCase().trim();
+
+    // Skip combo schemes from standalone per-unit rate
+    if (msgStr.includes('combo')) return;
+
+    let freeQty = 0;
+    const pcsMatch = rewardStr.match(/(\d+)\s*(?:pcs|pc|peice|piece)/);
+    if (pcsMatch) {
+      freeQty = parseInt(pcsMatch[1], 10);
+    } else if (/^\d+$/.test(rewardStr)) {
+      freeQty = parseInt(rewardStr, 10);
+    }
+
+    if (!freeQty) {
+      const msgMatch = msgStr.match(/buy\s*(\d+)\s*(?:pcs)?\s*get\s*([a-z0-9\s]*?)(\d+)\s*(?:pcs)?\s*free/i);
+      if (msgMatch) {
+        freeQty = parseInt(msgMatch[3], 10);
+      }
+    }
+
+    if (freeQty > 0) {
+      const totalQty = minQty + freeQty;
+      const netPrice = Math.round((dp * minQty) / totalQty);
+      const savingsPerUnit = dp - netPrice;
+      const savingsPercent = Math.round((savingsPerUnit / dp) * 100);
+
+      slabs.push({
+        type: 'buy_x_get_y',
+        minQty,
+        freeQty,
+        totalQty,
+        netPrice,
+        savingsPerUnit,
+        savingsPercent,
+        label: "Buy " + minQty + " Get " + freeQty + " Free",
+        scheme
+      });
+    } else {
+      const discountMatch = rewardStr.match(/(\d+)\s*(?:rs|inr|₹)?\s*discount/i) || msgStr.match(/(\d+)\s*(?:rs|inr|₹)?\s*discount/i);
+      if (discountMatch) {
+        const discAmount = parseInt(discountMatch[1], 10);
+        const netPrice = Math.max(0, Math.round(dp - (discAmount / minQty)));
+        const savingsPerUnit = dp - netPrice;
+        const savingsPercent = Math.round((savingsPerUnit / dp) * 100);
+
+        slabs.push({
+          type: 'discount',
+          minQty,
+          discountAmount: discAmount,
+          netPrice,
+          savingsPerUnit,
+          savingsPercent,
+          label: "Flat ₹" + discAmount + " Off",
+          scheme
+        });
+      }
+    }
+  });
+
+  if (slabs.length === 0) return null;
+
+  slabs.sort((a, b) => a.minQty - b.minQty);
+
+  const primarySlab = slabs[0];
+  const bestSlab = slabs.reduce((best, cur) => cur.netPrice < best.netPrice ? cur : best, slabs[0]);
+
+  return {
+    dealerPrice: dp,
+    primaryNetPrice: primarySlab.netPrice,
+    bestNetPrice: bestSlab.netPrice,
+    netPrice: primarySlab.netPrice,
+    savingsPercent: primarySlab.savingsPercent,
+    primarySlab,
+    bestSlab,
+    hasMultipleSlabs: slabs.length > 1,
+    slabs,
+    matchingSchemes
+  };
+}
+
+
 export function compressImageFile(file, options = {}) {
   const maxWidth = options.maxWidth || 1920;
   const maxHeight = options.maxHeight || 1920;
