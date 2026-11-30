@@ -243,7 +243,14 @@ function MainApp() {
     }
   });
   const [view, setView] = useState("offers");
-  const [products, setProducts] = useState([]);
+  const [products, setProducts] = useState(() => {
+    try {
+      const cached = localStorage.getItem("yashDealerProducts");
+      return cached ? JSON.parse(cached) : [];
+    } catch(e) {
+      return [];
+    }
+  });
   const [schemes, setSchemes] = useState([]);
   const [lang, setLang] = useState(() => {
     try {
@@ -542,6 +549,31 @@ function MainApp() {
     .then((res) => {
       if (res && res.success && Array.isArray(res.data)) {
         setSchemes(res.data);
+      }
+    })
+    .catch(() => {});
+  }, []);
+
+  // Fetch real-time products globally on app startup so Offers, Catalog, and PriceList are immediately populated
+  useEffect(() => {
+    fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), {
+      method: 'POST',
+      body: JSON.stringify({ action: "getProducts" }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+    })
+    .then((r) => r.json())
+    .then((res) => {
+      if (res && res.success && Array.isArray(res.data)) {
+        const liveProducts = res.data.map(p => {
+          const copy = Object.assign({}, p);
+          const rawPrice = getProp(copy, "DealerPrice") || copy.DealerPrice || copy.rate || copy.price;
+          copy.DealerPrice = getNum(rawPrice);
+          return copy;
+        });
+        setProducts(liveProducts);
+        try {
+          localStorage.setItem("yashDealerProducts", JSON.stringify(liveProducts));
+        } catch(e) {}
       }
     })
     .catch(() => {});
@@ -1010,7 +1042,7 @@ function MainApp() {
           </ErrorBoundary>
         ) : view === "offers" ? (
           <ErrorBoundary componentName="Offers" lang={lang} onReset={() => handleSetView("catalog")}>
-            <OffersView user={user} products={products} cart={cart} setCart={setCart} setView={handleSetView} schemes={schemes} globalProps={globalProps} lang={lang} />
+            <OffersView user={user} products={products} setProducts={setProducts} cart={cart} setCart={setCart} setView={handleSetView} schemes={schemes} globalProps={globalProps} lang={lang} />
           </ErrorBoundary>
         ) : view === "ledger" ? (
           <ErrorBoundary componentName="Ledger" lang={lang} onReset={() => handleSetView("catalog")}>
