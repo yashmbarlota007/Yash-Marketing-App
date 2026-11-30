@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
-import { getProp, getNum, getSmartImage } from '../utils/helpers';
+import { getProp, getNum, getSmartImage, getProductNetRate } from '../utils/helpers';
 import { t } from '../utils/translations';
 
-export default function PriceList({ products = [], cart = {}, setCart, setView, user = {}, globalProps = {}, lang = 'en' }) {
+export default function PriceList({ products = [], cart = {}, setCart, setView, user = {}, globalProps = {}, lang = 'en', schemes = [] }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [collapsedGroups, setCollapsedGroups] = useState({});
 
@@ -212,6 +212,7 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                     const mrp = getNum(getProp(item, "MRP") || item.MRP || item.mrp);
                     const image = getSmartImage(item);
                     const currentCartQty = cart[itemCode] ? cart[itemCode].qty : 0;
+                    const netRateInfo = !customerMode ? getProductNetRate(item, schemes) : null;
 
                     return (
                       <div key={itemCode || idx} className={`p-3 flex items-center justify-between gap-2.5 transition-colors ${isInStock ? 'hover:bg-blue-50/40' : 'bg-gray-50/60 opacity-80'}`}>
@@ -262,6 +263,12 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                                   MRP: ₹{mrp.toLocaleString('en-IN')}
                                 </span>
                               )}
+
+                              {netRateInfo && (
+                                <span className="text-[9px] font-black text-emerald-800 bg-emerald-50 border border-emerald-300 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                                  <span>🎁</span> Net: ₹{netRateInfo.netPrice}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -272,6 +279,18 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                             {customerMode ? (
                               <div className="font-black text-sm text-gray-900">
                                 ₹{mrp ? mrp.toLocaleString('en-IN') : 'Contact Store'}
+                              </div>
+                            ) : netRateInfo ? (
+                              <div>
+                                <div className="font-black text-sm text-emerald-700 flex items-center justify-end gap-1">
+                                  <span className="text-[8px] bg-emerald-100 text-emerald-800 font-black px-1 py-0.2 rounded border border-emerald-300">
+                                    NET
+                                  </span>
+                                  ₹{netRateInfo.netPrice.toLocaleString('en-IN')}
+                                </div>
+                                <span className="text-[8px] font-bold text-gray-400 line-through block -mt-0.5">
+                                  DP: ₹{dealerPrice ? dealerPrice.toLocaleString('en-IN') : 0}
+                                </span>
                               </div>
                             ) : (
                               <div>
