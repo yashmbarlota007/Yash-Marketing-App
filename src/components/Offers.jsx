@@ -165,10 +165,6 @@ export default function OffersView(props) {
   const modalSavings = orig10PairPrice > combo10PairPrice ? orig10PairPrice - combo10PairPrice : 0;
 
   // ==========================================
-  // 5. RENDER UI
-  // ==========================================
-  return (
-  // ==========================================
   // 5. PHOTOGENIC OFFER CARDS BUILDER
   // ==========================================
   const offerCards = React.useMemo(() => {
