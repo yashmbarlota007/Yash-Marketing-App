@@ -242,7 +242,7 @@ function MainApp() {
       return null;
     }
   });
-  const [view, setView] = useState("catalog");
+  const [view, setView] = useState("offers");
   const [products, setProducts] = useState([]);
   const [schemes, setSchemes] = useState([]);
   const [lang, setLang] = useState(() => {
@@ -698,7 +698,7 @@ function MainApp() {
   if (!user) {
     return (
       <ErrorBoundary componentName="LoginScreen" lang={lang}>
-        <LoginScreen onLogin={(data) => { setUser(data); }} callAPI={callAPI} loading={loading} setLoading={setLoading} lang={lang} setLang={handleSetLang} />
+        <LoginScreen onLogin={(data) => { setUser(data); setView("offers"); }} callAPI={callAPI} loading={loading} setLoading={setLoading} lang={lang} setLang={handleSetLang} />
       </ErrorBoundary>
     );
   }
@@ -1051,7 +1051,7 @@ function MainApp() {
       />
       <BottomNav view={view} setView={handleSetView} totalItems={totalItems} customerMode={customerMode} lang={lang} />
 
-      {view === "catalog" && totalItems > 0 && !customerMode && (
+      {(view === "catalog" || view === "offers") && totalItems > 0 && !customerMode && (
         <div className="fixed bottom-[80px] left-4 right-4 max-w-md mx-auto bg-green-600 text-white rounded-2xl shadow-2xl p-4 flex justify-between items-center z-30 opacity-95">
           <div>
             <div className="text-[10px] uppercase font-black opacity-80">{totalItems} {t('total_qty', lang)}</div>
