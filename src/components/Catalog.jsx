@@ -912,27 +912,25 @@ export function Catalog(props) {
                     )}
                     {netRateInfo && !isOutOfStock ? (
                       <div className="mb-2">
-                        <div className="flex items-center gap-1.5 leading-none">
-                          <span className="text-[11px] font-bold text-gray-400 line-through">
-                            DP: ₹{dealerVal}
-                          </span>
-                          <span className="text-[8px] bg-amber-100 text-amber-800 font-black px-1.5 py-0.5 rounded uppercase">
-                            OFFER
-                          </span>
+                        <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
+                          {/* 🔹 HIGHLIGHTED DEALER PRICE */}
+                          <div className="flex items-baseline gap-1">
+                            <span className="text-[10px] font-black text-blue-900/70 uppercase">DP</span>
+                            <span className="font-black text-lg text-blue-950 tracking-tight">₹{dealerVal}</span>
+                          </div>
+
+                          {/* 🟢 HIGHLIGHTED NET RATE RIGHT BESIDE DP */}
+                          <div className="flex items-baseline gap-1 bg-emerald-50 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded-lg shadow-xs">
+                            <span className="text-[9px] font-black uppercase text-emerald-700 tracking-wider">NET RATE</span>
+                            <span className="font-black text-lg text-emerald-700 tracking-tight">₹{netRateInfo.netPrice}</span>
+                          </div>
                         </div>
-                        <div className="flex items-baseline gap-1 mt-1 leading-none">
-                          <span className="text-[9px] font-black uppercase text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded tracking-wide border border-emerald-300">
-                            NET
-                          </span>
-                          <span className="font-black text-xl text-emerald-700 tracking-tight">
-                            ₹{netRateInfo.netPrice}
-                          </span>
-                          {netRateInfo.bestNetPrice < netRateInfo.netPrice && (
-                            <span className="text-[9px] font-extrabold text-emerald-600">
-                              (as low as ₹{netRateInfo.bestNetPrice})
-                            </span>
-                          )}
-                        </div>
+
+                        {netRateInfo.bestNetPrice < netRateInfo.netPrice && (
+                          <div className="text-[9px] font-extrabold text-emerald-600 mt-0.5">
+                            *Best Net: ₹{netRateInfo.bestNetPrice} on {netRateInfo.bestSlab.minQty}+ pcs
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className={`font-black text-lg mb-2 tracking-tight ${isOutOfStock ? 'text-gray-400' : 'text-blue-950'}`}>
@@ -1488,21 +1486,39 @@ export function ProductDetailModal(props) {
                 <div className="text-xs text-gray-400 font-bold uppercase tracking-wider">
                   {t('dealer_price', lang)} ({activeVariant.capacity})
                 </div>
-                <div className="flex items-baseline gap-2.5 mt-1">
-                  <span className={`text-3xl font-black ${isOutOfStock ? 'text-gray-400 line-through' : 'text-blue-950'}`}>
-                    ₹{dealerVal}
-                  </span>
-                  {hasDiscount && !isOutOfStock && (
-                    <React.Fragment>
-                      <span className="text-xs text-gray-400 line-through font-bold">
-                        MRP: ₹{mrpVal}
-                      </span>
-                      <span className="text-[10px] bg-green-100 text-green-700 font-black px-2 py-0.5 rounded shadow-sm">
-                        {discountPercent}% OFF
-                      </span>
-                    </React.Fragment>
-                  )}
-                </div>
+                {(() => {
+                  const modalNetRate = !globalProps.customerMode ? getProductNetRate(activeVariant || product, schemes) : null;
+                  return (
+                    <div className="flex items-baseline flex-wrap gap-2.5 mt-1">
+                      {/* Highlighted DP */}
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-xs font-black text-blue-900/60 uppercase">DP:</span>
+                        <span className={`text-3xl font-black ${isOutOfStock ? 'text-gray-400 line-through' : 'text-blue-950'}`}>
+                          ₹{dealerVal}
+                        </span>
+                      </div>
+
+                      {/* Highlighted Net Rate right beside DP */}
+                      {modalNetRate && !isOutOfStock && (
+                        <div className="flex items-baseline gap-1.5 bg-emerald-100 border-2 border-emerald-400 text-emerald-800 px-3 py-1 rounded-xl shadow-xs">
+                          <span className="text-xs font-black uppercase tracking-wider text-emerald-700">NET RATE:</span>
+                          <span className="text-2xl font-black text-emerald-800">₹{modalNetRate.netPrice}</span>
+                        </div>
+                      )}
+
+                      {hasDiscount && !isOutOfStock && (
+                        <React.Fragment>
+                          <span className="text-xs text-gray-400 line-through font-bold">
+                            MRP: ₹{mrpVal}
+                          </span>
+                          <span className="text-[10px] bg-green-100 text-green-700 font-black px-2 py-0.5 rounded shadow-sm">
+                            {discountPercent}% OFF
+                          </span>
+                        </React.Fragment>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* ⚡ EFFECTIVE NET RATE CALLOUT IN MODAL */}
                 {(() => {
