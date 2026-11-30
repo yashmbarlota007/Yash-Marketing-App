@@ -7,6 +7,7 @@ import {
   groupProductsByVariant,
   calculateSchemeProgress,
   getProductSchemes,
+  getProductNetRate,
   triggerCelebration,
   roundToNine,
   calculateGenuineSales,
@@ -799,6 +800,7 @@ export function Catalog(props) {
           const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
           const itemSchemes = getProductSchemes(activeVariant || p, schemes);
           const hasOffer = itemSchemes && itemSchemes.length > 0;
+          const netRateInfo = !globalProps.customerMode ? getProductNetRate(activeVariant || p, schemes) : null;
 
           return (
             <div 
@@ -902,15 +904,41 @@ export function Catalog(props) {
                         </span>
                       </div>
                     ) : ( 
-                      mrpVal > 0 && (
+                      mrpVal > 0 && !netRateInfo && (
                         <div className="text-[10px] text-gray-400 font-bold line-through tracking-tight mb-1">
                           MRP: ₹{mrpVal}
                         </div>
                       )
                     )}
-                    <div className={`font-black text-lg mb-2 tracking-tight ${isOutOfStock ? 'text-gray-400' : 'text-blue-950'}`}>
-                      {dealerVal > 0 ? `₹${dealerVal}` : "Contact Us"}
-                    </div>
+                    {netRateInfo && !isOutOfStock ? (
+                      <div className="mb-2">
+                        <div className="flex items-center gap-1.5 leading-none">
+                          <span className="text-[11px] font-bold text-gray-400 line-through">
+                            DP: ₹{dealerVal}
+                          </span>
+                          <span className="text-[8px] bg-amber-100 text-amber-800 font-black px-1.5 py-0.5 rounded uppercase">
+                            OFFER
+                          </span>
+                        </div>
+                        <div className="flex items-baseline gap-1 mt-1 leading-none">
+                          <span className="text-[9px] font-black uppercase text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded tracking-wide border border-emerald-300">
+                            NET
+                          </span>
+                          <span className="font-black text-xl text-emerald-700 tracking-tight">
+                            ₹{netRateInfo.netPrice}
+                          </span>
+                          {netRateInfo.bestNetPrice < netRateInfo.netPrice && (
+                            <span className="text-[9px] font-extrabold text-emerald-600">
+                              (as low as ₹{netRateInfo.bestNetPrice})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className={`font-black text-lg mb-2 tracking-tight ${isOutOfStock ? 'text-gray-400' : 'text-blue-950'}`}>
+                        {dealerVal > 0 ? `₹${dealerVal}` : "Contact Us"}
+                      </div>
+                    )}
                     {dealerVal > 0 && (
                       isOutOfStock ? (
                         <button disabled className="w-full bg-gray-100 text-gray-400 text-[11px] font-bold py-3 rounded-xl shadow-sm cursor-not-allowed">
@@ -1475,6 +1503,49 @@ export function ProductDetailModal(props) {
                     </React.Fragment>
                   )}
                 </div>
+
+                {/* ⚡ EFFECTIVE NET RATE CALLOUT IN MODAL */}
+                {(() => {
+                  const modalNetRate = !globalProps.customerMode ? getProductNetRate(activeVariant || product, schemes) : null;
+                  if (!modalNetRate || isOutOfStock) return null;
+                  return (
+                    <div className="mt-3 bg-emerald-50 border-2 border-emerald-300 rounded-xl p-3 flex flex-col gap-1.5 shadow-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-black text-emerald-900 uppercase tracking-wider flex items-center gap-1">
+                          <span>⚡</span> {lang === 'mr' ? 'स्कीम नंतर नेट दर (Net Rate)' : lang === 'hi' ? 'स्कीम के बाद नेट रेट (Net Rate)' : 'Effective Net Rate (Under Scheme)'}
+                        </span>
+                        <span className="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full shadow-xs">
+                          Save {modalNetRate.savingsPercent}%
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-black text-emerald-800">
+                          ₹{modalNetRate.netPrice}
+                        </span>
+                        <span className="text-xs font-bold text-gray-500 line-through">
+                          DP ₹{dealerVal}
+                        </span>
+                        <span className="text-[10px] font-bold text-emerald-700">
+                          / pc effective net rate
+                        </span>
+                      </div>
+
+                      {modalNetRate.hasMultipleSlabs && (
+                        <div className="mt-1 pt-2 border-t border-emerald-200/80 flex flex-col gap-1">
+                          <span className="text-[10px] font-extrabold text-emerald-950">
+                            📊 Available Scheme Slabs & Net Rates:
+                          </span>
+                          {modalNetRate.slabs.map((slab, sIdx) => (
+                            <div key={sIdx} className="flex justify-between items-center text-[10px] bg-white/90 px-2.5 py-1 rounded-lg border border-emerald-200 shadow-xs">
+                              <span className="font-bold text-gray-800">📦 {slab.label}</span>
+                              <span className="font-black text-emerald-700">Net: ₹{slab.netPrice}/pc ({slab.savingsPercent}% Off)</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className={`text-[10px] font-bold mt-2 flex items-center gap-1 ${isOutOfStock ? 'text-red-600' : 'text-green-600'}`}>
                   <span>{isOutOfStock ? '🚫' : showOnOrder ? '⏳' : '📦'}</span> 
                   {isOutOfStock 
