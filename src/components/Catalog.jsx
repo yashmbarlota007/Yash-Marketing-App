@@ -780,7 +780,7 @@ export function Catalog(props) {
   // ==========================================
   const renderProducts = (productList) => {
     return (
-      <div className="p-4 pb-[140px] grid grid-cols-2 gap-4">
+      <div className="p-4 pb-[200px] grid grid-cols-2 gap-4">
         {productList.map((p, idx) => {
           var name = String(getProp(p, "ProductName") || "Premium Item");
           var activeItemCode = activeVariants[String(getProp(p, "ItemCode") || "")] || 
@@ -1036,7 +1036,7 @@ export function Catalog(props) {
     });
     
     mainContent = (
-      <div className="p-4 pb-[140px]">
+      <div className="p-4 pb-[200px]">
         {/* 🎯 DEALER TARGET VS ACHIEVEMENT DASHBOARD */}
         <TargetCard targetStats={targetStats} lang={lang} customerMode={globalProps ? globalProps.customerMode : false} setView={setView} globalProps={globalProps} user={user} callAPI={callAPI} />
         <h2 className="font-black text-gray-800 text-xl mb-4">{t('select_category', lang)}</h2>
@@ -1400,7 +1400,7 @@ export function ProductDetailModal(props) {
           ✕
         </button>
 
-        <div className="overflow-y-auto no-scrollbar pb-32">
+        <div className="overflow-y-auto no-scrollbar pb-48">
           <div 
             className="relative bg-white p-4 flex items-center justify-center border-b border-gray-100 h-80 select-none cursor-zoom-in" 
             onClick={() => setIsZoomed(true)}
