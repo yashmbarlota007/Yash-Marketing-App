@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { t, translateOfferText, translateReward, translateProductName } from '../utils/translations';
-import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS } from '../utils/helpers';
+import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate } from '../utils/helpers';
 
 export default function OffersView(props) {
   // ==========================================
@@ -317,7 +317,21 @@ export default function OffersView(props) {
                       )}
 
                       <div className="mt-1 relative z-20">
-                        <div className="font-black text-lg mb-2 tracking-tight text-blue-950">₹{dealerVal}</div>
+                        {(() => {
+                          const netRateInfo = !globalProps.customerMode ? getProductNetRate(activeVariant || p, schemes) : null;
+                          if (netRateInfo) {
+                            return (
+                              <div className="mb-2">
+                                <div className="text-[10px] font-bold text-gray-400 line-through">DP: ₹{dealerVal}</div>
+                                <div className="font-black text-lg text-emerald-700 flex items-center gap-1">
+                                  <span className="text-[9px] bg-emerald-100 text-emerald-800 font-black px-1.5 py-0.2 rounded border border-emerald-300">NET</span>
+                                  ₹{netRateInfo.netPrice}
+                                </div>
+                              </div>
+                            );
+                          }
+                          return <div className="font-black text-lg mb-2 tracking-tight text-blue-950">₹{dealerVal}</div>;
+                        })()}
                         {!isComboModal && (
                           currentQty > 0 ? (
                             <div className="flex justify-between items-center bg-blue-50 rounded-xl p-1 border border-blue-100">
