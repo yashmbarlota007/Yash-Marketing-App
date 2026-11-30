@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { API_URL, LOGO_URL, cacheBypass, getNum, getProp, calculateSchemeProgress, triggerCelebration, logAppError, roundToNine, calculateGenuineSales } from './utils/helpers';
+import { API_URL, LOGO_URL, cacheBypass, getNum, getProp, getSmartImage, calculateSchemeProgress, triggerCelebration, logAppError, roundToNine, calculateGenuineSales, getProductNetRate } from './utils/helpers';
 import { LANGUAGES, t, translateReward } from './utils/translations';
 import { Catalog } from './components/Catalog';
 import PriceList from './components/PriceList';
 import { Cart } from './components/Cart';
-import OffersView from './components/Offers';
+import OffersView, { CAMPAIGN_HERO_IMAGES } from './components/Offers';
 import { LedgerView, OrdersHistoryView } from './components/Ledger';
 import ReplacementsView from './components/Replacements';
 import { BottomNav, ContactFABs, LanguageBar } from './components/SharedUI';
@@ -479,28 +479,96 @@ function MainApp() {
     };
   }, []);
 
-  // 🎉 AUTOMATIC OFFER UNLOCK CELEBRATION DETECTOR
-  const previousUnlockedCountRef = useRef(0);
-  const [celebrationReward, setCelebrationReward] = useState(null);
+  // 🎉 ENHANCED AUTOMATIC SCHEME ENROLLMENT & UNLOCK DETECTOR
+  const unlockedSchemesRef = useRef(new Set());
+  const isInitialMountRef = useRef(true);
+  const [celebrationModal, setCelebrationModal] = useState(null);
+
+  const triggerCelebrationModal = (payload) => {
+    setCelebrationModal(payload);
+    triggerCelebration(payload?.title || "Scheme Unlocked");
+  };
 
   useEffect(() => {
     const currentItems = cart && typeof cart === 'object' && !Array.isArray(cart) ? Object.values(cart) : [];
-    if (!user || !schemes || schemes.length === 0 || currentItems.length === 0) return;
+    if (!user || !schemes || schemes.length === 0) return;
 
-    const unlocked = schemes.filter(s => {
+    const getSchemeKey = (s) => String(s.id || (s.target || s.message) + '_' + s.minQty + '_' + s.reward).toLowerCase();
+
+    // Find all schemes currently satisfied by cart items
+    const currentlyUnlocked = [];
+    schemes.forEach(s => {
       const prog = calculateSchemeProgress(currentItems, s);
-      return prog && prog.isUnlocked;
+      if (prog && prog.isUnlocked) {
+        currentlyUnlocked.push(s);
+      }
     });
 
-    if (unlocked.length > previousUnlockedCountRef.current && previousUnlockedCountRef.current > 0) {
-      const newlyUnlocked = unlocked[unlocked.length - 1];
-      const rewardText = newlyUnlocked?.reward || "Special Promotion";
-      setCelebrationReward(rewardText);
-      triggerCelebration(rewardText);
-      setTimeout(() => setCelebrationReward(null), 4000);
+    const currentKeys = new Set(currentlyUnlocked.map(getSchemeKey));
+
+    // Avoid celebrating pre-existing cart items on first startup
+    if (isInitialMountRef.current) {
+      unlockedSchemesRef.current = currentKeys;
+      isInitialMountRef.current = false;
+      return;
     }
-    previousUnlockedCountRef.current = unlocked.length;
-  }, [cart, schemes, user]);
+
+    // Identify newly unlocked schemes
+    const newlyUnlocked = currentlyUnlocked.filter(s => !unlockedSchemesRef.current.has(getSchemeKey(s)));
+
+    if (newlyUnlocked.length > 0) {
+      const targetScheme = newlyUnlocked[newlyUnlocked.length - 1];
+      const targetStr = String(targetScheme.target || '').toLowerCase();
+      const msgStr = String(targetScheme.message || targetScheme.target || "Special Scheme Offer");
+
+      // Resolve product image for celebration card
+      let img = null;
+      if (typeof CAMPAIGN_HERO_IMAGES === 'object') {
+        for (const [k, url] of Object.entries(CAMPAIGN_HERO_IMAGES)) {
+          const cleanK = k.replace('boat_', '').replace('velocity_', '');
+          if (targetStr.includes(cleanK) || msgStr.toLowerCase().includes(cleanK)) {
+            img = url;
+            break;
+          }
+        }
+      }
+
+      if (!img && Array.isArray(products) && products.length > 0) {
+        const matchingProd = products.find(p => {
+          const name = String(getProp(p, 'ProductName')).toLowerCase();
+          return targetStr.split(',').some(t => t.trim() && name.includes(t.trim()));
+        });
+        if (matchingProd) img = getSmartImage(matchingProd);
+      }
+
+      // Check net rate info if available
+      const matchingCartItem = currentItems.find(item => {
+        const name = String(getProp(item, 'ProductName')).toLowerCase();
+        return targetStr.split(',').some(t => t.trim() && name.includes(t.trim()));
+      });
+
+      let netRateText = "";
+      if (matchingCartItem && typeof getProductNetRate === 'function') {
+        const netInfo = getProductNetRate(matchingCartItem, schemes);
+        if (netInfo && netInfo.netPrice) {
+          netRateText = `Net Rate: ₹${netInfo.netPrice}/pc`;
+        }
+      }
+
+      const payload = {
+        title: targetScheme.message || targetScheme.target || "Special Offer Scheme",
+        reward: targetScheme.reward || "Free Gift Reward Unlocked!",
+        target: targetScheme.target || "",
+        minQty: targetScheme.minQty || 0,
+        img: img || 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378',
+        netRateText: netRateText
+      };
+
+      triggerCelebrationModal(payload);
+    }
+
+    unlockedSchemesRef.current = currentKeys;
+  }, [cart, schemes, user, products]);
 
 
   useEffect(() => {
@@ -659,7 +727,7 @@ function MainApp() {
     } catch(e) {}
   };
 
-  const globalProps = { logSpyData, customerMode };
+  const globalProps = { logSpyData, customerMode, triggerCelebrationModal };
 
   const callAPI = async function(payload) {
     try {
@@ -1059,19 +1127,98 @@ function MainApp() {
         )}
       </div>
 
-      {/* 🎉 OFFER UNLOCKED CELEBRATION TOAST */}
-      {celebrationReward && (
-        <div className="fixed top-20 left-4 right-4 max-w-sm mx-auto z-50 animate-bounce">
-          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white p-3.5 rounded-2xl shadow-2xl border-2 border-yellow-300 flex items-center gap-3">
-            <span className="text-3xl">🎉</span>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-black uppercase tracking-wider text-yellow-200">
-                {lang === 'mr' ? 'अभिनंदन! ऑफर अनलॉक झाली!' : lang === 'hi' ? 'बधाई हो! ऑफर अनलॉक हुई!' : 'OFFER UNLOCKED!'}
+      {/* 🏆 ENHANCED SCHEME UNLOCKED & ENROLLED CELEBRATION MODAL */}
+      {celebrationModal && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+          {/* Backdrop click to dismiss */}
+          <div className="absolute inset-0" onClick={() => setCelebrationModal(null)}></div>
+
+          {/* Celebration Card */}
+          <div className="relative bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border-2 border-amber-400 text-center flex flex-col items-center gap-3 z-10 overflow-hidden animate-slide-up">
+            
+            {/* Ambient Corner Glows */}
+            <div className="absolute -top-12 -right-12 w-28 h-28 bg-gradient-to-br from-amber-400 to-yellow-300 rounded-full opacity-30 blur-lg pointer-events-none"></div>
+            <div className="absolute -bottom-12 -left-12 w-28 h-28 bg-gradient-to-tr from-emerald-400 to-green-300 rounded-full opacity-30 blur-lg pointer-events-none"></div>
+
+            {/* Close Button Top-Right */}
+            <button 
+              onClick={() => setCelebrationModal(null)}
+              className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 font-black text-xs flex items-center justify-center border border-gray-200 z-20"
+            >
+              ✕
+            </button>
+
+            {/* Bouncing Trophy Badge */}
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-400 via-yellow-400 to-amber-500 flex items-center justify-center text-3xl shadow-lg border-2 border-white -mt-2 animate-bounce">
+              🏆
+            </div>
+
+            {/* Scheme Unlocked Header */}
+            <div className="px-1">
+              <span className="inline-block bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-black text-[10px] uppercase tracking-widest px-3 py-1 rounded-full shadow-xs mb-1.5">
+                🎉 SCHEME UNLOCKED & ENROLLED!
+              </span>
+              <h3 className="font-black text-gray-950 text-base leading-tight">
+                {celebrationModal.title}
+              </h3>
+              <p className="text-[11px] font-bold text-gray-500 mt-1">
+                {lang === 'mr' ? 'अभिनंदन! तुम्ही या योजनेसाठी पात्र झाला आहात!' : lang === 'hi' ? 'बधाई हो! आप इस स्कीम में शामिल हो गए हैं!' : 'Congratulations! You are enrolled in this scheme!'}
+              </p>
+            </div>
+
+            {/* Product & Reward Summary Pill */}
+            <div className="w-full bg-slate-50 rounded-2xl p-3 border border-slate-200/80 flex items-center gap-3 text-left shadow-inner">
+              <div className="w-16 h-16 bg-white rounded-xl border border-gray-200 shrink-0 p-1 flex items-center justify-center shadow-xs overflow-hidden">
+                <img 
+                  src={celebrationModal.img || 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378'} 
+                  alt={celebrationModal.title}
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    e.target.src = 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378';
+                  }}
+                />
               </div>
-              <div className="text-xs font-black truncate text-white">
-                🎁 {translateReward(celebrationReward, lang)}
+              <div className="flex-1 min-w-0">
+                <div className="text-[9px] font-black uppercase text-amber-700 tracking-wider">
+                  🎁 UNLOCKED SCHEME REWARD:
+                </div>
+                <div className="font-black text-xs text-gray-900 leading-snug truncate mt-0.5">
+                  {celebrationModal.reward}
+                </div>
+                {celebrationModal.netRateText && (
+                  <div className="text-[10px] font-black text-emerald-700 mt-0.5">
+                    💰 {celebrationModal.netRateText}
+                  </div>
+                )}
+                <div className="mt-1 inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[9px] font-extrabold px-2 py-0.5 rounded-md border border-emerald-300">
+                  <span>✅</span>
+                  <span>Applied to Your Order</span>
+                </div>
               </div>
             </div>
+
+            {/* Action Buttons */}
+            <div className="w-full flex flex-col gap-2 mt-1">
+              <button 
+                onClick={() => setCelebrationModal(null)}
+                className="w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-700 hover:to-teal-700 text-white font-black text-xs py-3 rounded-2xl shadow-md active:scale-98 transition-all flex items-center justify-center gap-1.5"
+              >
+                <span>🎉</span>
+                <span>{lang === 'hi' ? 'शानदार! खरीदारी जारी रखें' : lang === 'mr' ? 'छान! खरेदी सुरू ठेवा' : 'AWESOME! KEEP SHOPPING'}</span>
+              </button>
+
+              <button 
+                onClick={() => {
+                  setCelebrationModal(null);
+                  handleSetView('cart');
+                }}
+                className="w-full bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 font-extrabold text-xs py-2.5 rounded-2xl active:scale-98 transition-all flex items-center justify-center gap-1"
+              >
+                <span>🛒</span>
+                <span>{lang === 'hi' ? 'कार्ट और स्कीम रिवॉर्ड्स देखें ›' : 'VIEW CART & REWARDS ›'}</span>
+              </button>
+            </div>
+
           </div>
         </div>
       )}
