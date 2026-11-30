@@ -531,33 +531,51 @@ export function compressImageFile(file, options = {}) {
 export function triggerCelebration(rewardTitle = "") {
   try {
     if (typeof window !== 'undefined' && window.confetti) {
-      // Primary center burst
+      // 1. Primary center explosion with rich celebratory palette
       window.confetti({
-        particleCount: 90,
-        spread: 75,
-        origin: { y: 0.6 }
+        particleCount: 110,
+        spread: 90,
+        origin: { y: 0.5 },
+        colors: ['#FFD700', '#10B981', '#3B82F6', '#F59E0B', '#EC4899', '#8B5CF6']
       });
-      // Side bursts with 180ms delay
+
+      // 2. Dual cannon side bursts with 180ms delay
       setTimeout(() => {
         if (window.confetti) {
           window.confetti({
-            particleCount: 55,
+            particleCount: 65,
             angle: 60,
-            spread: 60,
-            origin: { x: 0, y: 0.7 }
+            spread: 65,
+            origin: { x: 0, y: 0.65 },
+            colors: ['#FFD700', '#10B981', '#3B82F6', '#F59E0B']
           });
           window.confetti({
-            particleCount: 55,
+            particleCount: 65,
             angle: 120,
-            spread: 60,
-            origin: { x: 1, y: 0.7 }
+            spread: 65,
+            origin: { x: 1, y: 0.65 },
+            colors: ['#FFD700', '#10B981', '#3B82F6', '#F59E0B']
           });
         }
       }, 180);
+
+      // 3. Golden star shower with 380ms delay
+      setTimeout(() => {
+        if (window.confetti) {
+          window.confetti({
+            particleCount: 45,
+            spread: 120,
+            origin: { y: 0.35 },
+            shapes: ['star'],
+            colors: ['#FFE600', '#FFAA00', '#FF5500']
+          });
+        }
+      }, 380);
     }
+
     // Haptic vibration feedback for mobile devices
     if (typeof navigator !== 'undefined' && navigator.vibrate) {
-      navigator.vibrate([100, 50, 100]);
+      navigator.vibrate([150, 75, 150, 75, 250]);
     }
   } catch (e) {
     console.warn("Celebration trigger error:", e);
