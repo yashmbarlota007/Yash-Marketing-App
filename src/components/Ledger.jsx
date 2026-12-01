@@ -28,6 +28,7 @@ export function LedgerView(props) {
   var lang = props.lang || 'en';
   const [ledgerData, setLedgerData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusNote, setStatusNote] = useState('');
 
   const fetchLedger = () => {
     const phone = user && (user.phone || user.mobile) ? String(user.phone || user.mobile) : '';
@@ -47,13 +48,20 @@ export function LedgerView(props) {
     }).then(r => r.json()).then(res => {
       if (res && res.success && Array.isArray(res.data)) {
         setLedgerData(res.data);
+        setStatusNote('');
       } else if (Array.isArray(res)) {
         setLedgerData(res);
+        setStatusNote('');
       } else {
-        console.warn(res && res.message ? res.message : "Ledger statement sync issue.");
+        const msg = res && res.message ? String(res.message) : '';
+        setStatusNote(msg);
+        console.warn(msg || "Ledger statement sync issue.");
       }
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }).catch(() => {
+      setStatusNote('Network error while syncing ledger.');
+      setLoading(false);
+    });
   };
 
   useEffect(() => {
@@ -112,6 +120,11 @@ export function LedgerView(props) {
         {ledgerData.length === 0 ? (
           <div className="text-center p-8 bg-white rounded-2xl border text-gray-400 font-bold flex flex-col items-center justify-center gap-3">
             <div>{t('no_ledger_record', lang)}</div>
+            {statusNote && (
+              <div className="text-[11px] font-sans font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 max-w-xs">
+                {statusNote}
+              </div>
+            )}
             <button 
               onClick={fetchLedger}
               className="bg-blue-900 hover:bg-blue-800 text-white text-xs font-black px-4 py-2 rounded-xl shadow-md active:scale-95 transition-all inline-flex items-center gap-1.5"
