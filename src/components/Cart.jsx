@@ -147,20 +147,15 @@ export function Cart(props) {
            String(s.reward || '').toUpperCase().includes('COMBO');
   };
 
-  // 🎁 OFFER & SCHEME PRODUCTS: Receive scheme rewards/freebies, ZERO extra wholesale/cash discounts
+  // 🎁 OFFER & SCHEME PRODUCTS: Receive scheme rewards/freebies, ZERO extra wholesale/cash/target discounts
   const isItemUnderOffer = (item) => {
     if (!item) return false;
     const name = String(getProp(item, "ProductName") || item.ProductName || "").toLowerCase();
     const brand = String(getProp(item, "Brand") || item.Brand || "").toLowerCase();
     const type = String(getProp(item, "Type") || getProp(item, "Category") || "").toLowerCase();
 
-    // Check combo scheme products
-    if (name.includes('boss') || name.includes('velocity airpods')) {
-      return true;
-    }
-
-    // Check against all active schemes
-    const matchesScheme = safeSchemes.some(sch => {
+    // Match directly against live schemes from backend
+    return safeSchemes.some(sch => {
       const targetStr = String(sch.target || "").toLowerCase();
       if (!targetStr) return false;
       const targets = targetStr.split(",").map(t => t.trim()).filter(Boolean);
@@ -169,21 +164,6 @@ export function Cart(props) {
         return name.includes(t) || brand.includes(t) || type.includes(t);
       });
     });
-
-    if (matchesScheme) return true;
-
-    // Direct matches for campaign hero items
-    if (brand.includes('velocity') && (name.includes('wave') || name.includes('airpods') || name.includes('pods') || name.includes('boss'))) {
-      return true;
-    }
-    if (name.includes('a325') || (name.includes('65w') && name.includes('cable'))) {
-      return true;
-    }
-    if (brand.includes('hikvision') || name.startsWith('hv ') || name.includes('hikvision')) {
-      return true;
-    }
-
-    return false;
   };
 
   const safeSchemes = Array.isArray(schemes) ? schemes : [];
@@ -279,10 +259,12 @@ export function Cart(props) {
     return acc;
   }, 0);
 
+  const offerItemsList = cartItems.filter(i => !isItemSmartphone(i) && isItemUnderOffer(i));
   const offerItemsAmount = Math.max(0, regularNonComboAmount - discountableRegularAmount);
-  const offerItemsQty = cartItems
-    .filter(i => !isItemSmartphone(i) && isItemUnderOffer(i))
-    .reduce((a, c) => a + getNum(c.qty), 0);
+  const offerItemsQty = offerItemsList.reduce((a, c) => a + getNum(c.qty), 0);
+  const offerItemNames = offerItemsList
+    .map(i => `${String(getProp(i, "ProductName") || i.ProductName || "Item")} x${getNum(i.qty)}`)
+    .join(", ");
 
   const safeDiscounts = Array.isArray(discounts) ? discounts : [];
   var sortedDiscountsDesc = [...safeDiscounts].map((d) => {
@@ -431,7 +413,8 @@ export function Cart(props) {
     });
     
     if (offerItemsAmount > 0) {
-      itemsList.push(`🎁 SCHEME PRODUCTS: ₹${offerItemsAmount.toLocaleString('en-IN')} (${offerItemsQty} Pcs - Scheme Rewards Applied • 0% Extra Discount)`);
+      const schemeStatusNote = unlockedSchemes.length > 0 ? 'Scheme Unlocked • 0% Extra Disc' : 'Offer Item • 0% Cash/Bulk Disc';
+      itemsList.push(`🏷️ NO EXTRA DISCOUNT (${schemeStatusNote}): ${offerItemNames} (₹${offerItemsAmount.toLocaleString('en-IN')})`);
     }
     if (combosApplied > 0) {
       itemsList.push(`🎁 APPLIED: Combo Offer (${combosApplied}x) - Saved ₹${comboDiscountAmount}`);
@@ -695,13 +678,20 @@ export function Cart(props) {
             )}
             
             {offerItemsAmount > 0 && (
-              <div className="flex justify-between items-center mt-3 p-2.5 bg-indigo-50/90 rounded-xl border border-indigo-200 shadow-2xs">
-                <span className="font-black uppercase text-[10px] text-indigo-950 flex items-center gap-1.5">
-                  <span>🎁</span> Scheme / Offer Items ({offerItemsQty} Pcs)
-                </span>
-                <span className="font-black text-xs text-indigo-950">
-                  ₹{offerItemsAmount.toLocaleString('en-IN')} <span className="text-[9px] font-bold text-indigo-700">(Scheme Applied • 0% Extra Disc)</span>
-                </span>
+              <div className="flex flex-col mt-3 p-2.5 bg-indigo-50/90 rounded-xl border border-indigo-200 shadow-2xs gap-0.5">
+                <div className="flex justify-between items-center">
+                  <span className="font-black uppercase text-[10px] text-indigo-950 flex items-center gap-1.5">
+                    <span>🏷️</span> Offer Items ({offerItemsQty} Pcs)
+                  </span>
+                  <span className="font-black text-xs text-indigo-950">
+                    ₹{offerItemsAmount.toLocaleString('en-IN')} <span className="text-[9px] font-bold text-indigo-700">(0% Extra Disc)</span>
+                  </span>
+                </div>
+                {offerItemNames && (
+                  <div className="text-[9px] font-bold text-indigo-700 leading-snug">
+                    No Cash/Bulk Discount on: {offerItemNames}
+                  </div>
+                )}
               </div>
             )}
             {combosApplied > 0 && comboDiscountAmount > 0 && (
