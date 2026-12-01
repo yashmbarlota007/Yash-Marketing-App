@@ -420,17 +420,21 @@ export function Cart(props) {
     if (targetDiscountAmount > 0) {
       itemsList.push(`🎯 APPLIED: Target Achievement Bonus (${targetBonusPercent}%) - Saved ₹${targetDiscountAmount}`);
     }
-    if (paymentMode === "NO_DISCOUNT") {
-      itemsList.push(`ℹ️ PAYMENT: No Discount (0% Applied)`);
-    }
-
-    var finalItemsStr = itemsList.join(" | ");
-    
     const cashDiscountLabel = paymentMode === 'DAILY'
       ? 'Daily Collection Discount (2%)'
       : paymentMode === 'COD'
       ? 'COD Cash Discount (2%)'
       : 'UPI Discount (2%)';
+
+    // 🟢 Send Daily Collection / COD Cash Discount directly in itemsList with exact label so Telegram & Sheets never mislabel it as "UPI Discount"
+    if (cashDiscountAmount > 0 && (paymentMode === 'DAILY' || paymentMode === 'COD')) {
+      itemsList.push(`${cashDiscountLabel}: -₹${cashDiscountAmount}`);
+    }
+    if (paymentMode === "NO_DISCOUNT") {
+      itemsList.push(`ℹ️ PAYMENT: No Discount (0% Applied)`);
+    }
+
+    var finalItemsStr = itemsList.join(" | ");
     
     callAPI({
       action: "placeOrder",
@@ -444,7 +448,7 @@ export function Cart(props) {
         comboDiscount: comboDiscountAmount,
         bulkDiscount: bulkDiscountAmount, 
         bulkPercent: potentialBulkPercent, 
-        upiDiscount: cashDiscountAmount,
+        upiDiscount: paymentMode === 'UPI' ? cashDiscountAmount : 0,
         cashDiscountLabel: cashDiscountLabel,
         targetDiscount: targetDiscountAmount,
         targetPercent: targetBonusPercent,
