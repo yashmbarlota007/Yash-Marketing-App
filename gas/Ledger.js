@@ -241,13 +241,17 @@ function isMatchingLedgerSection(row, targetShopName, targetPhone) {
   var rowLower = rowStr.toLowerCase();
   var hasHeaderMarker = rowLower.indexOf("ledger:") > -1 || 
                         rowLower.indexOf("ledger :") > -1 || 
+                        rowLower.indexOf("ledger name:") > -1 ||
+                        rowLower.indexOf("party name:") > -1 ||
                         rowLower.indexOf("account:") > -1 ||
                         rowLower.indexOf("party:") > -1;
   if (!hasHeaderMarker) return false;
 
   var sectionText = "";
-  var markerIdx = rowLower.indexOf("ledger:");
+  var markerIdx = rowLower.indexOf("ledger name:");
+  if (markerIdx === -1) markerIdx = rowLower.indexOf("ledger:");
   if (markerIdx === -1) markerIdx = rowLower.indexOf("ledger :");
+  if (markerIdx === -1) markerIdx = rowLower.indexOf("party name:");
   if (markerIdx === -1) markerIdx = rowLower.indexOf("account:");
   if (markerIdx === -1) markerIdx = rowLower.indexOf("party:");
 
@@ -374,7 +378,7 @@ function getLedger(phone, optionalShopName) {
       var hasAnyLedgerMarker = false;
       for (var c = 0; c < Math.min(4, row.length); c++) {
         var cStr = String(row[c] || "").toLowerCase();
-        if (cStr.indexOf("ledger:") > -1 || cStr.indexOf("account:") > -1 || cStr.indexOf("party:") > -1) {
+        if (cStr.indexOf("ledger:") > -1 || cStr.indexOf("ledger :") > -1 || cStr.indexOf("ledger name:") > -1 || cStr.indexOf("party name:") > -1 || cStr.indexOf("account:") > -1 || cStr.indexOf("party:") > -1) {
           hasAnyLedgerMarker = true;
           break;
         }
@@ -397,11 +401,11 @@ function getLedger(phone, optionalShopName) {
         for (var c = 0; c < row.length; c++) {
           var headerVal = row[c] ? row[c].toString().toLowerCase().replace(/\./g, '').trim() : "";
           if (headerVal === "date") hasDateHeader = true;
-          else if (headerVal === "particulars") partIdx = c;
-          else if (headerVal === "vch type") vchTypeIdx = c;
-          else if (headerVal === "vch no") vchNoIdx = c;
-          else if (headerVal === "debit") drIdx = c;
-          else if (headerVal === "credit") crIdx = c;
+          else if (headerVal === "particulars" || headerVal === "details") partIdx = c;
+          else if (headerVal === "vch type" || headerVal === "voucher type") vchTypeIdx = c;
+          else if (headerVal === "vch no" || headerVal === "voucher no") vchNoIdx = c;
+          else if (headerVal === "debit" || headerVal === "dr" || headerVal === "debit amount") drIdx = c;
+          else if (headerVal === "credit" || headerVal === "cr" || headerVal === "credit amount") crIdx = c;
         }
         if (hasDateHeader) continue;
         
