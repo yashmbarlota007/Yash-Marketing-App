@@ -15,6 +15,13 @@ import {
 } from '../utils/helpers';
 import { ProgressBar } from './SharedUI';
 import { t, translateOfferText, translateReward, translateCategory, translateProductName, translateBrand } from '../utils/translations';
+import {
+  buildAppDeepLink,
+  generateCatalogPdfBlob,
+  generateSingleProductPdfBlob,
+  sharePdfFile,
+  triggerPdfDownload
+} from '../utils/pdfShare';
 
 
 // 🎯 TARGET VS ACHIEVEMENT COMPONENT (MONTHLY & QUARTERLY 20% GROWTH DASHBOARD)
@@ -513,8 +520,12 @@ export function Catalog(props) {
   var lang = props.lang || 'en';
   var setLang = props.setLang;
   var targetStats = props.targetStats || (user && user.targetStats) || null;
+  var deepLinkTarget = props.deepLinkTarget || null;
+  var clearDeepLink = props.clearDeepLink || null;
   
   const [loading, setLoading] = useState(products.length === 0);
+  const [pdfSharing, setPdfSharing] = useState(false);
+  const [pdfShareModal, setPdfShareModal] = useState(null);
   const [schemes, setSchemes] = useState(passedSchemes);
   const [selectedType, setSelectedType] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -702,6 +713,189 @@ export function Catalog(props) {
       window.removeEventListener('popstate', handlePop);
     };
   }, [selectedProduct, selectedType]);
+
+  // 🔗 DEEP-LINK OPENER: Opens exact shared product / category from PDF links directly inside app
+  useEffect(() => {
+    if (!deepLinkTarget || !Array.isArray(products) || products.length === 0) return;
+
+    const targetCode = String(deepLinkTarget.product || '').trim().toLowerCase();
+    const targetCat = String(deepLinkTarget.category || '').trim().toLowerCase();
+    const targetName = String(deepLinkTarget.name || '').trim().toLowerCase();
+
+    const inStockLocal = products.filter((p) => {
+      const stockVal = getNum(getProp(p, 'Stock'));
+      const brandStr = String(getProp(p, 'Brand') || '').toUpperCase();
+      return stockVal > 0 || brandStr.includes('HIKVISION') || brandStr.includes('VELOCITY');
+    });
+    const searchPool = [
+      ...groupProductsByVariant(inStockLocal),
+      ...groupProductsByVariant(products)
+    ];
+
+    let matchedGroup = null;
+    let matchedVariantCode = '';
+
+    if (targetCode) {
+      for (const grp of searchPool) {
+        const grpCode = String(getProp(grp, 'ItemCode') || '').trim().toLowerCase();
+        if (grpCode === targetCode) {
+          matchedGroup = grp;
+          matchedVariantCode = String(getProp(grp, 'ItemCode') || '');
+          break;
+        }
+        if (Array.isArray(grp.variants)) {
+          const foundVar = grp.variants.find(
+            (v) => String(getProp(v, 'ItemCode') || '').trim().toLowerCase() === targetCode
+          );
+          if (foundVar) {
+            matchedGroup = grp;
+            matchedVariantCode = String(getProp(foundVar, 'ItemCode') || '');
+            break;
+          }
+        }
+      }
+    }
+
+    if (!matchedGroup && targetName) {
+      matchedGroup = searchPool.find((grp) => {
+        const n = String(getProp(grp, 'ProductName') || '').trim().toLowerCase();
+        return n === targetName || n.includes(targetName) || targetName.includes(n);
+      });
+      if (matchedGroup) {
+        matchedVariantCode = String(getProp(matchedGroup, 'ItemCode') || '');
+      }
+    }
+
+    const cleanBrowserQuery = () => {
+      try {
+        const cleanUrl = window.location.pathname + (window.location.search.includes('source=pwa') ? '?source=pwa' : '');
+        window.history.replaceState({ page: 'catalog' }, '', cleanUrl);
+      } catch (_) {}
+    };
+
+    if (matchedGroup) {
+      const matchedVar = matchedGroup.variants
+        ? matchedGroup.variants.find((v) => String(getProp(v, 'ItemCode') || '') === matchedVariantCode) || matchedGroup
+        : matchedGroup;
+      const resolvedCat = String(
+        getProp(matchedVar, 'Type') || getProp(matchedVar, 'Category') || deepLinkTarget.category || ''
+      ).trim();
+
+      if (resolvedCat) {
+        setSelectedType(resolvedCat);
+        setBrandFilter('');
+        setSortFilter('');
+      }
+      if (matchedVariantCode) {
+        const baseCode = String(getProp(matchedGroup, 'ItemCode') || '');
+        setActiveVariants((prev) => ({ ...prev, [baseCode]: matchedVariantCode }));
+      }
+
+      cleanBrowserQuery();
+      try {
+        if (resolvedCat) window.history.pushState({ modal: 'category' }, '');
+        window.history.pushState({ modal: 'product' }, '');
+      } catch (_) {}
+
+      setSelectedProduct(matchedGroup);
+      if (globalProps && typeof globalProps.logSpyData === 'function') {
+        globalProps.logSpyData('Opened PDF Deep Link', `${getProp(matchedVar, 'ProductName')} (${matchedVariantCode})`);
+      }
+      if (typeof clearDeepLink === 'function') clearDeepLink();
+      return;
+    }
+
+    if (targetCat) {
+      const allCats = [...new Set(products.map((p) => String(getProp(p, 'Type') || getProp(p, 'Category') || '').trim()).filter(Boolean))];
+      const matchedCat =
+        allCats.find((c) => c.toLowerCase() === targetCat) ||
+        allCats.find((c) => c.toLowerCase().includes(targetCat)) ||
+        deepLinkTarget.category;
+      if (matchedCat) {
+        cleanBrowserQuery();
+        try { window.history.pushState({ modal: 'category' }, ''); } catch (_) {}
+        setSelectedType(matchedCat);
+        setBrandFilter('');
+        setSortFilter('');
+      }
+      if (typeof clearDeepLink === 'function') clearDeepLink();
+    }
+  }, [deepLinkTarget, products]);
+
+  // 📄 SHARE HANDLERS (PDF WITH CLICKABLE APP DEEP LINKS)
+  const handleShareCategoryPdf = async (categoryLabel, itemsList) => {
+    if (pdfSharing) return;
+    setPdfSharing(true);
+    try {
+      const blob = await generateCatalogPdfBlob({
+        title: `${categoryLabel} Catalog`,
+        productsList: itemsList,
+        user,
+        customerMode: Boolean(globalProps && globalProps.customerMode),
+        categoryName: categoryLabel,
+        schemes,
+        activeVariants
+      });
+      const appUrl = buildAppDeepLink({ category: categoryLabel });
+      const fileName = `Yash_Marketing_${String(categoryLabel || 'Catalog').replace(/\s+/g, '_')}.pdf`;
+      const text = `🔥 *Yash Marketing - ${categoryLabel} PDF Catalog*\n📲 PDF me kisi bhi product par tap karein aur seedha Yash Marketing App me open karein!\n🔗 Direct App Link: ${appUrl}`;
+      const res = await sharePdfFile({
+        blob,
+        fileName,
+        title: `${categoryLabel} Catalog - Yash Marketing`,
+        text,
+        appUrl
+      });
+      if (res && (res.status === 'needs_tap' || res.status === 'downloaded_fallback')) {
+        setPdfShareModal(res);
+      }
+      if (globalProps && typeof globalProps.logSpyData === 'function') {
+        globalProps.logSpyData('Shared Category PDF', `Category: ${categoryLabel} (${itemsList.length} items)`);
+      }
+    } catch (err) {
+      alert('PDF share karne me samasya aayi: ' + (err && err.message ? err.message : 'Please try again.'));
+    } finally {
+      setPdfSharing(false);
+    }
+  };
+
+  const handleShareSingleProductPdf = async (productObj, activeVarObj) => {
+    if (pdfSharing) return;
+    setPdfSharing(true);
+    try {
+      const target = activeVarObj || productObj;
+      const prodName = String(getProp(productObj, 'ProductName') || getProp(target, 'ProductName') || 'Product');
+      const itemCode = String(getProp(target, 'ItemCode') || '');
+      const itemCat = String(getProp(target, 'Type') || getProp(target, 'Category') || '').trim();
+      const blob = await generateSingleProductPdfBlob({
+        product: productObj,
+        activeVariant: target,
+        user,
+        customerMode: Boolean(globalProps && globalProps.customerMode),
+        schemes
+      });
+      const appUrl = buildAppDeepLink({ category: itemCat, itemCode, productName: prodName });
+      const fileName = `Yash_Marketing_${prodName.slice(0, 32).replace(/\s+/g, '_')}.pdf`;
+      const text = `🔥 *Yash Marketing - ${prodName}*\n📲 PDF me product link par click karke seedha App me open karein!\n🔗 Direct App Link: ${appUrl}`;
+      const res = await sharePdfFile({
+        blob,
+        fileName,
+        title: `${prodName} - Yash Marketing`,
+        text,
+        appUrl
+      });
+      if (res && (res.status === 'needs_tap' || res.status === 'downloaded_fallback')) {
+        setPdfShareModal(res);
+      }
+      if (globalProps && typeof globalProps.logSpyData === 'function') {
+        globalProps.logSpyData('Shared Product PDF', `${prodName} (${itemCode})`);
+      }
+    } catch (err) {
+      alert('Product PDF share karne me samasya aayi: ' + (err && err.message ? err.message : 'Please try again.'));
+    } finally {
+      setPdfSharing(false);
+    }
+  };
 
   const updateQty = (product, change) => {
     if (globalProps.customerMode) {
@@ -970,19 +1164,14 @@ export function Catalog(props) {
                   </div>
                 ) : (
                   <button 
+                    disabled={pdfSharing}
                     onClick={(e) => {
                       e.stopPropagation();
-                      const shareText = `🔥 Check out this item at our store!\n\n📦 *Product:* ${name} (${activeVariant.capacity})\n⚡ *Brand:* ${String(getProp(activeVariant, "Brand"))}\n\n🏢 *Dealer:* ${user ? user.shopName : ''}\n📞 *Contact:* ${user ? user.phone : ''}`;
-                      const validImg = smartImg || 'https://ui-avatars.com/api/?name=Yash+Marketing';
-                      if (navigator.share) {
-                        navigator.share({ title: name, text: shareText, url: validImg }).catch(() => {});
-                      } else {
-                        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + "\nImage: " + validImg)}`, '_blank');
-                      }
+                      handleShareSingleProductPdf(p, activeVariant);
                     }} 
-                    className="w-full bg-green-600 text-white text-[11px] font-black py-3 rounded-xl flex items-center justify-center gap-1 shadow-sm"
+                    className="w-full bg-green-600 text-white text-[11px] font-black py-3 rounded-xl flex items-center justify-center gap-1 shadow-sm disabled:opacity-60"
                   >
-                    📲 SHARE PHOTO
+                    {pdfSharing ? '⏳ PDF...' : '📄 SHARE PDF'}
                   </button>
                 )}
               </div>
@@ -1149,20 +1338,11 @@ export function Catalog(props) {
           </button>
           <span className="font-black text-gray-800">{translateCategory(selectedType, lang)}</span>
           <button 
-            onClick={() => {
-              let shareText = `🔥 *Yash Marketing - ${selectedType} Catalog* 🔥\n\n`;
-              displayProducts.slice(0, 15).forEach((p, idx) => {
-                shareText += `${idx + 1}. *${String(getProp(p, "ProductName") || "")}*\n💰 Price: ₹${getNum(getProp(p, globalProps.customerMode ? "MRP" : "DealerPrice"))}\n🔗 Photo: ${getSmartImage(p)}\n\n`;
-              });
-              if (navigator.share) {
-                navigator.share({ title: `${selectedType} Catalog`, text: shareText }).catch(() => {});
-              } else {
-                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
-              }
-            }} 
-            className="font-black text-xs text-white bg-green-600 px-3.5 py-2.5 rounded-xl shadow-md flex items-center gap-1 active:scale-95"
+            disabled={pdfSharing}
+            onClick={() => handleShareCategoryPdf(selectedType, displayProducts)} 
+            className="font-black text-xs text-white bg-green-600 px-3.5 py-2.5 rounded-xl shadow-md flex items-center gap-1 active:scale-95 disabled:opacity-60"
           >
-            📲 SHARE
+            {pdfSharing ? '⏳ PDF...' : '📄 SHARE PDF'}
           </button>
         </div>
 
@@ -1279,7 +1459,67 @@ export function Catalog(props) {
           setActiveVariants={setActiveVariants} 
           schemes={schemes}
           lang={lang}
+          pdfSharing={pdfSharing}
+          onSharePdf={handleShareSingleProductPdf}
         />
+      )}
+
+      {pdfShareModal && (
+        <div className="fixed inset-0 bg-black/70 z-[95] flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border-t-4 border-green-600 relative text-center">
+            <button
+              onClick={() => setPdfShareModal(null)}
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-black text-xs flex items-center justify-center"
+            >
+              ✕
+            </button>
+            <div className="text-3xl mb-2">📄</div>
+            <h3 className="font-black text-gray-900 text-base">PDF Catalog Ready!</h3>
+            <p className="text-[11px] font-bold text-gray-500 mt-1 break-all">
+              {pdfShareModal.fileName}
+            </p>
+            <p className="text-[11px] font-semibold text-blue-800 bg-blue-50 p-2.5 rounded-xl border border-blue-100 mt-3">
+              {pdfShareModal.status === 'downloaded_fallback'
+                ? 'PDF download ho gaya hai! Ab WhatsApp par PDF attach karke share karein ya App Link bhejein.'
+                : 'Neeche button dabakar seedha WhatsApp par PDF share karein.'}
+            </p>
+            <div className="flex flex-col gap-2 mt-4">
+              {typeof navigator !== 'undefined' && navigator.canShare && pdfShareModal.pdfFile && navigator.canShare({ files: [pdfShareModal.pdfFile] }) && (
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.share({
+                        files: [pdfShareModal.pdfFile],
+                        title: pdfShareModal.title,
+                        text: pdfShareModal.text
+                      });
+                      setPdfShareModal(null);
+                    } catch (_) {}
+                  }}
+                  className="w-full bg-green-600 text-white font-black text-xs py-3.5 rounded-xl shadow-md active:scale-95"
+                >
+                  📲 SHARE PDF ON WHATSAPP
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  triggerPdfDownload(pdfShareModal.blob, pdfShareModal.fileName);
+                }}
+                className="w-full bg-blue-900 text-white font-black text-xs py-3 rounded-xl shadow-sm active:scale-95"
+              >
+                ⬇️ DOWNLOAD PDF FILE
+              </button>
+              <button
+                onClick={() => {
+                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(pdfShareModal.text || pdfShareModal.appUrl)}`, '_blank');
+                }}
+                className="w-full bg-emerald-50 text-emerald-800 border border-emerald-300 font-black text-xs py-3 rounded-xl active:scale-95"
+              >
+                💬 SEND APP LINK ON WHATSAPP
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -1299,6 +1539,8 @@ export function ProductDetailModal(props) {
   var setActiveVariants = props.setActiveVariants;
   var schemes = props.schemes || [];
   var lang = props.lang || 'en';
+  var onSharePdf = props.onSharePdf;
+  var pdfSharing = props.pdfSharing;
   
   var activeItemCode = activeVariants[String(getProp(product, "ItemCode") || "")] || 
     (product.variants && product.variants[0] ? String(getProp(product.variants[0], "ItemCode") || "") : String(getProp(product, "ItemCode") || ""));
@@ -1393,6 +1635,16 @@ export function ProductDetailModal(props) {
       <div className="absolute inset-0" onClick={onClose}></div>
       <div className="bg-white w-full max-w-md rounded-t-3xl overflow-hidden max-h-[88vh] flex flex-col animate-slide-up shadow-2xl relative z-10 font-sans">
         <div className="w-12 h-1.5 bg-gray-300 rounded-full mx-auto my-3 cursor-pointer" onClick={onClose}></div>
+        {typeof onSharePdf === 'function' && (
+          <button
+            disabled={pdfSharing}
+            onClick={() => onSharePdf(product, activeVariant)}
+            className="absolute right-16 top-3 bg-green-600 text-white font-black text-[10px] px-3 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-green-700 z-20 active:scale-95 disabled:opacity-60"
+            title="Share Product PDF on WhatsApp"
+          >
+            {pdfSharing ? '⏳ PDF' : '📄 PDF'}
+          </button>
+        )}
         <button 
           onClick={onClose} 
           className="absolute right-5 top-3 bg-gray-100 text-gray-700 font-extrabold w-8 h-8 rounded-full flex items-center justify-center shadow-sm hover:bg-gray-200 z-20"
@@ -1748,18 +2000,16 @@ export function ProductDetailModal(props) {
             </React.Fragment>
           ) : (
             <button 
+              disabled={pdfSharing}
               onClick={(e) => {
                 e.stopPropagation();
-                const shareText = `🔥 Check out this item at our store!\n\n📦 *Product:* ${activeName} (${activeVariant.capacity})\n⚡ *Brand:* ${activeBrand}\n\n🏢 *Dealer:* ${user ? user.shopName : ''}\n📞 *Contact:* ${user ? user.phone : ''}`;
-                if (navigator.share) {
-                  navigator.share({ title: activeName, text: shareText, url: imagesList[0] }).catch(() => {});
-                } else {
-                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText + "\nImage: " + imagesList[0])}`, '_blank');
+                if (typeof onSharePdf === 'function') {
+                  onSharePdf(product, activeVariant);
                 }
               }} 
-              className="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-black py-4 rounded-xl shadow-lg flex items-center justify-center gap-1.5 active:scale-95"
+              className="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-black py-4 rounded-xl shadow-lg flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-60"
             >
-              {'📲 ' + t('share_with_dealer', lang)}
+              {pdfSharing ? '⏳ Generating PDF...' : ('📄 ' + t('share_with_dealer', lang) + ' (PDF)')}
             </button>
           )}
         </div>
