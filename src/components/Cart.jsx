@@ -147,24 +147,7 @@ export function Cart(props) {
            String(s.reward || '').toUpperCase().includes('COMBO');
   };
 
-  // 🎁 OFFER & SCHEME PRODUCTS: Receive scheme rewards/freebies, ZERO extra wholesale/cash/target discounts
-  const isItemUnderOffer = (item) => {
-    if (!item) return false;
-    const name = String(getProp(item, "ProductName") || item.ProductName || "").toLowerCase();
-    const brand = String(getProp(item, "Brand") || item.Brand || "").toLowerCase();
-    const type = String(getProp(item, "Type") || getProp(item, "Category") || "").toLowerCase();
 
-    // Match directly against live schemes from backend
-    return safeSchemes.some(sch => {
-      const targetStr = String(sch.target || "").toLowerCase();
-      if (!targetStr) return false;
-      const targets = targetStr.split(",").map(t => t.trim()).filter(Boolean);
-      return targets.some(t => {
-        if (!t) return false;
-        return name.includes(t) || brand.includes(t) || type.includes(t);
-      });
-    });
-  };
 
   const safeSchemes = Array.isArray(schemes) ? schemes : [];
   const nonComboSchemes = safeSchemes.filter((s) => !isComboScheme(s));
@@ -250,21 +233,37 @@ export function Cart(props) {
   const regularNonComboAmount = Math.max(0, regularTotalAmount - totalComboValue);
   const nonComboAmount = regularNonComboAmount;
 
-  // 🚫 Zero discounts on Offer Products: Only regular non-offer, non-smartphone accessories qualify for discounts!
-  const discountableRegularAmount = cartItems.reduce((acc, item) => {
-    if (!isItemSmartphone(item) && !isItemUnderOffer(item)) {
-      const price = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
-      return acc + (price * getNum(item.qty));
-    }
-    return acc;
-  }, 0);
+  // 🎁 UNLOCKED SCHEME RULE: Extra discount exclusion applies ONLY when the dealer actually unlocks/takes the scheme offer!
+  // Single piece or below-minimum purchases behave as normal products and keep full Cash/Bulk/Target discounts.
+  const isItemInUnlockedScheme = (item) => {
+    if (!item || unlockedSchemes.length === 0) return false;
+    const name = String(getProp(item, "ProductName") || item.ProductName || "").toLowerCase();
+    const brand = String(getProp(item, "Brand") || item.Brand || "").toLowerCase();
+    const type = String(getProp(item, "Type") || getProp(item, "Category") || "").toLowerCase();
 
-  const offerItemsList = cartItems.filter(i => !isItemSmartphone(i) && isItemUnderOffer(i));
-  const offerItemsAmount = Math.max(0, regularNonComboAmount - discountableRegularAmount);
+    return unlockedSchemes.some(sch => {
+      const targetStr = String(sch.target || "").toLowerCase();
+      if (!targetStr) return false;
+      const targets = targetStr.split(",").map(t => t.trim()).filter(Boolean);
+      return targets.some(t => {
+        if (!t) return false;
+        return name.includes(t) || brand.includes(t) || type.includes(t);
+      });
+    });
+  };
+
+  const offerItemsList = cartItems.filter(i => !isItemSmartphone(i) && isItemInUnlockedScheme(i));
+  const offerItemsAmount = offerItemsList.reduce((acc, item) => {
+    const price = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
+    return acc + (price * getNum(item.qty));
+  }, 0);
   const offerItemsQty = offerItemsList.reduce((a, c) => a + getNum(c.qty), 0);
   const offerItemNames = offerItemsList
     .map(i => `${String(getProp(i, "ProductName") || i.ProductName || "Item")} x${getNum(i.qty)}`)
     .join(", ");
+
+  // 🚫 Zero extra discounts on unlocked Offer items & Combos; all other regular accessories keep normal discounts
+  const discountableRegularAmount = Math.max(0, regularNonComboAmount - offerItemsAmount);
 
   const safeDiscounts = Array.isArray(discounts) ? discounts : [];
   var sortedDiscountsDesc = [...safeDiscounts].map((d) => {
@@ -413,8 +412,7 @@ export function Cart(props) {
     });
     
     if (offerItemsAmount > 0) {
-      const schemeStatusNote = unlockedSchemes.length > 0 ? 'Scheme Unlocked • 0% Extra Disc' : 'Offer Item • 0% Cash/Bulk Disc';
-      itemsList.push(`🏷️ NO EXTRA DISCOUNT (${schemeStatusNote}): ${offerItemNames} (₹${offerItemsAmount.toLocaleString('en-IN')})`);
+      itemsList.push(`🎁 SCHEME OFFER APPLIED (0% Extra Disc): ${offerItemNames} (₹${offerItemsAmount.toLocaleString('en-IN')})`);
     }
     if (combosApplied > 0) {
       itemsList.push(`🎁 APPLIED: Combo Offer (${combosApplied}x) - Saved ₹${comboDiscountAmount}`);
@@ -681,7 +679,7 @@ export function Cart(props) {
               <div className="flex flex-col mt-3 p-2.5 bg-indigo-50/90 rounded-xl border border-indigo-200 shadow-2xs gap-0.5">
                 <div className="flex justify-between items-center">
                   <span className="font-black uppercase text-[10px] text-indigo-950 flex items-center gap-1.5">
-                    <span>🏷️</span> Offer Items ({offerItemsQty} Pcs)
+                    <span>🎁</span> Scheme Offer Applied ({offerItemsQty} Pcs)
                   </span>
                   <span className="font-black text-xs text-indigo-950">
                     ₹{offerItemsAmount.toLocaleString('en-IN')} <span className="text-[9px] font-bold text-indigo-700">(0% Extra Disc)</span>
@@ -689,7 +687,7 @@ export function Cart(props) {
                 </div>
                 {offerItemNames && (
                   <div className="text-[9px] font-bold text-indigo-700 leading-snug">
-                    No Cash/Bulk Discount on: {offerItemNames}
+                    Scheme active — Only offer applies on: {offerItemNames}
                   </div>
                 )}
               </div>
