@@ -95,6 +95,29 @@ export const isIOSDevice = () => {
   return typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent);
 };
 
+// 🔗 DEEP LINK PARSER FOR PDF / WHATSAPP PRODUCT LINKS
+export const parseDeepLinkFromUrl = (urlStr) => {
+  try {
+    const search = urlStr ? new URL(urlStr).search : (typeof window !== 'undefined' ? window.location.search : '');
+    if (!search) return null;
+    const params = new URLSearchParams(search);
+    const product = params.get('product') || params.get('item') || '';
+    const category = params.get('category') || params.get('cat') || '';
+    const name = params.get('name') || '';
+    const reqView = params.get('view') || '';
+    if (product || category || reqView === 'catalog') {
+      return {
+        view: 'catalog',
+        product: product.trim(),
+        category: category.trim(),
+        name: name.trim(),
+        ts: Date.now()
+      };
+    }
+  } catch (_) {}
+  return null;
+};
+
 function LoginScreen(props) {
   var onLogin = props.onLogin;
   var callAPI = props.callAPI;
@@ -102,6 +125,7 @@ function LoginScreen(props) {
   var setLoading = props.setLoading;
   var lang = props.lang || 'en';
   var setLang = props.setLang;
+  var deepLinkTarget = props.deepLinkTarget;
   const [phone, setPhone] = useState("");
 
   const handleLogin = function() {
@@ -210,6 +234,12 @@ function LoginScreen(props) {
         <p className="text-blue-700 font-bold text-xs mb-8 tracking-widest uppercase bg-blue-50 py-1 px-3 rounded-full inline-block">
           {t('authorized_portal', lang)}
         </p>
+        {deepLinkTarget && (
+          <div className="mb-4 p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl text-[11px] font-extrabold text-emerald-900 flex items-center justify-center gap-1.5">
+            <span>🔗</span>
+            <span>Product Link Ready • Login to View Item</span>
+          </div>
+        )}
         <input 
           type="tel" 
           value={phone} 
@@ -242,7 +272,8 @@ function MainApp() {
       return null;
     }
   });
-  const [view, setView] = useState("offers");
+  const [deepLinkTarget, setDeepLinkTarget] = useState(() => parseDeepLinkFromUrl());
+  const [view, setView] = useState(() => (parseDeepLinkFromUrl() ? "catalog" : "offers"));
   const [products, setProducts] = useState(() => {
     try {
       const cached = localStorage.getItem("yashDealerProducts");
@@ -438,8 +469,25 @@ function MainApp() {
     }
   };
 
+  // 🔗 Handle PWA launch_handler / launchQueue links when app is already open
   useEffect(() => {
-    window.history.replaceState({ page: 'catalog' }, '');
+    if (typeof window !== 'undefined' && 'launchQueue' in window && typeof window.launchQueue.setConsumer === 'function') {
+      try {
+        window.launchQueue.setConsumer((launchParams) => {
+          if (launchParams && launchParams.targetURL) {
+            const dl = parseDeepLinkFromUrl(launchParams.targetURL);
+            if (dl) {
+              setDeepLinkTarget(dl);
+              setView('catalog');
+            }
+          }
+        });
+      } catch (_) {}
+    }
+  }, []);
+
+  useEffect(() => {
+    window.history.replaceState({ page: parseDeepLinkFromUrl() ? 'catalog' : 'offers' }, '');
     const handlePopState = (e) => {
       if (e.state && e.state.page) {
         setView(e.state.page);
@@ -801,7 +849,7 @@ function MainApp() {
   if (!user) {
     return (
       <ErrorBoundary componentName="LoginScreen" lang={lang}>
-        <LoginScreen onLogin={(data) => { setUser(data); setView("offers"); }} callAPI={callAPI} loading={loading} setLoading={setLoading} lang={lang} setLang={handleSetLang} />
+        <LoginScreen onLogin={(data) => { setUser(data); setView(deepLinkTarget ? "catalog" : "offers"); }} deepLinkTarget={deepLinkTarget} callAPI={callAPI} loading={loading} setLoading={setLoading} lang={lang} setLang={handleSetLang} />
       </ErrorBoundary>
     );
   }
@@ -810,7 +858,7 @@ function MainApp() {
   const isAndroid = isAndroidDevice();
   const isIOS = isIOSDevice();
 
-  if (isAndroid && !isStandalone) {
+  if (isAndroid && !isStandalone && !deepLinkTarget) {
     return (
       <ErrorBoundary componentName="MandatoryAppInstall" lang={lang}>
         <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-slate-950 via-blue-950 to-slate-900 text-white p-5 text-center select-none font-sans">
@@ -1092,7 +1140,7 @@ function MainApp() {
       <div className="relative">
         {view === "catalog" ? (
           <ErrorBoundary componentName="Catalog" lang={lang} onReset={() => handleSetView("catalog")}>
-            <Catalog user={user} callAPI={callAPI} cart={cart} setCart={setCart} products={products} setProducts={setProducts} setView={handleSetView} globalProps={globalProps} schemes={schemes} lang={lang} setLang={handleSetLang} targetStats={targetStats} />
+            <Catalog user={user} callAPI={callAPI} cart={cart} setCart={setCart} products={products} setProducts={setProducts} setView={handleSetView} globalProps={globalProps} schemes={schemes} lang={lang} setLang={handleSetLang} targetStats={targetStats} deepLinkTarget={deepLinkTarget} clearDeepLink={() => setDeepLinkTarget(null)} />
           </ErrorBoundary>
         ) : view === "pricelist" ? (
           <ErrorBoundary componentName="PriceList" lang={lang} onReset={() => handleSetView("catalog")}>
