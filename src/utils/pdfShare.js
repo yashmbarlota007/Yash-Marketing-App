@@ -32,7 +32,6 @@ export function buildAppDeepLink({ category, itemCode, productName } = {}) {
   if (category) params.set('category', String(category).trim());
   if (itemCode) params.set('product', String(itemCode).trim());
   if (productName) params.set('name', String(productName).trim().slice(0, 80));
-  params.set('source', 'pwa');
   return `${base}/?${params.toString()}`;
 }
 
