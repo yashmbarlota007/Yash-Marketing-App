@@ -127,6 +127,17 @@ function LoginScreen(props) {
   var setLang = props.setLang;
   var deepLinkTarget = props.deepLinkTarget;
   const [phone, setPhone] = useState("");
+  const [installPromptReady, setInstallPromptReady] = useState(typeof window !== 'undefined' && Boolean(window.__deferredInstallPrompt));
+
+  useEffect(() => {
+    const onReady = () => setInstallPromptReady(true);
+    window.addEventListener('pwa-prompt-ready', onReady);
+    window.addEventListener('beforeinstallprompt', onReady);
+    return () => {
+      window.removeEventListener('pwa-prompt-ready', onReady);
+      window.removeEventListener('beforeinstallprompt', onReady);
+    };
+  }, []);
 
   const handleLogin = function() {
     if (phone.length < 10) return alert(t('enter_10_digit', lang));
@@ -210,23 +221,34 @@ function LoginScreen(props) {
         />
         <h2 className="text-3xl font-black mb-1 text-gray-900">{t('app_title', lang)}</h2>
         
-        {/* Quick Install Option on Login */}
+        {/* Quick Install Option on Login (Visible whenever NOT launched inside installed PWA) */}
         {!checkIsStandalone() && (
           <div className="mb-4">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 const promptEvent = window.__deferredInstallPrompt;
                 if (promptEvent) {
-                  promptEvent.prompt();
+                  try {
+                    promptEvent.prompt();
+                    await promptEvent.userChoice;
+                    window.__deferredInstallPrompt = null;
+                    setInstallPromptReady(false);
+                  } catch (_) {}
+                } else if (isIOSDevice()) {
+                  alert("iPhone par app install karne ke liye neeche Share (⬆️) button dabakar 'Add to Home Screen' select karein.");
                 } else {
-                  alert("Browser menu (3 dots) me jakar 'Install app' ya 'Add to Home screen' par click karein.");
+                  alert("App install karne ke liye upar Chrome browser ke menu (⋮ 3 dots) par click karein aur 'Install app' ya 'Add to Home screen' select karein.");
                 }
               }}
-              className="text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 active:scale-95 transition-all shadow-sm"
+              className={`text-xs font-black px-4 py-2 rounded-xl inline-flex items-center gap-2 active:scale-95 transition-all shadow-sm border ${
+                installPromptReady
+                  ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white border-emerald-500 animate-pulse'
+                  : 'text-blue-800 bg-blue-50 hover:bg-blue-100 border-blue-200'
+              }`}
             >
               <span>📲</span>
-              <span>Install Yash Marketing App</span>
+              <span>{installPromptReady ? 'Install Yash Marketing App Now' : 'Install Yash Marketing App'}</span>
             </button>
           </div>
         )}
@@ -395,7 +417,7 @@ function MainApp() {
   const [isStandalone, setIsStandalone] = useState(checkIsStandalone());
   const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(typeof window !== 'undefined' ? window.__deferredInstallPrompt : null);
   const [installSuccessMessage, setInstallSuccessMessage] = useState(false);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [showInstallBanner, setShowInstallBanner] = useState(() => !checkIsStandalone());
   const [showIOSBanner, setShowIOSBanner] = useState(true);
 
   useEffect(() => {
@@ -1081,8 +1103,8 @@ function MainApp() {
         </div>
       )}
 
-      {/* 📲 DESKTOP/FALLBACK ONE-TAP INSTALL BANNER */}
-      {showInstallBanner && !isAndroid && !customerMode && (
+      {/* 📲 ONE-TAP INSTALL APP BANNER (Visible whenever running in browser instead of installed PWA, including PDF deep-links) */}
+      {showInstallBanner && !isStandalone && !isIOS && !customerMode && (
         <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-3 py-2 flex items-center justify-between shadow-md relative z-50 border-b border-orange-400 animate-slide-up">
           <div className="flex items-center gap-2">
             <span className="text-xl">📲</span>
