@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { t, translateOfferText, translateReward, translateProductName } from '../utils/translations';
-import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate } from '../utils/helpers';
+import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate, normalizeSchemes } from '../utils/helpers';
 
 
 // 🎯 VERIFIED HIGH-RESOLUTION HERO PRODUCT IMAGES FOR SCHEME CAMPAIGNS
@@ -85,7 +85,7 @@ export default function OffersView(props) {
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }
     })
     .then((r) => r.json())
-    .then((res) => { if (res && res.success) setSchemes(res.data); })
+    .then((res) => { if (res && res.success) setSchemes(normalizeSchemes(res.data)); })
     .catch(() => {});
 
     fetch(API_URL, {
@@ -185,7 +185,14 @@ export default function OffersView(props) {
     }
 
     setActiveSchemeProducts(eligibleProducts);
-    setActiveSchemeTitle(scheme.message);
+    let modalTitle = String(scheme.message || "").trim();
+    if (!isCombo && modalTitle.includes(",")) {
+      const buyGetMatch = modalTitle.match(/(buy\s*\d+\s*get\s*\d+\s*free)/i);
+      if (buyGetMatch) {
+        modalTitle = buyGetMatch[1].replace(/\s+/g, " ").replace(/(\d+)\s*free/i, "$1 Free").trim();
+      }
+    }
+    setActiveSchemeTitle(modalTitle);
     setShowProductsModal(true);
   };
 
@@ -293,8 +300,8 @@ export default function OffersView(props) {
           badge = "🎁 BUY 10 GET 1 FREE";
           badgeGradient = "from-blue-600 via-indigo-600 to-blue-800";
         } else if (groupKey === 'boat_astra') {
-          title = "boAt Wave Astra Smartwatches";
-          subtitle = "Astra 3, Astra 4 & Astra Neo (Buy any 10 pcs, get 1 Free)";
+          title = "boAt & GoBoult Smartwatches";
+          subtitle = "Buy any 10 pcs, get 1 Free";
           badge = "⌚ BUY 10 GET 1 FREE";
           badgeGradient = "from-purple-600 via-indigo-600 to-purple-800";
         } else if (groupKey === 'boat_65w') {

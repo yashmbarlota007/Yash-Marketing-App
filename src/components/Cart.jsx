@@ -6,6 +6,7 @@ import {
   getSmartImage, 
   calculateSchemeProgress, 
   getProductSchemes,
+  normalizeSchemes,
   compressImageFile,
   PHONEPE_QR_URL, 
   OFFICE_NUMBER,
@@ -67,7 +68,7 @@ export function Cart(props) {
 
   useEffect(() => {
     if (props.schemes && props.schemes.length > 0) {
-      setSchemes(props.schemes);
+      setSchemes(normalizeSchemes(props.schemes));
     }
   }, [props.schemes]);
 
@@ -98,7 +99,7 @@ export function Cart(props) {
     .then((r) => r.json())
     .then((res) => { 
       if (res && res.success) {
-        setSchemes(res.data); 
+        setSchemes(normalizeSchemes(res.data)); 
       }
     })
     .catch(() => {

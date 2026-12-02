@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { API_URL, LOGO_URL, cacheBypass, getNum, getProp, getSmartImage, calculateSchemeProgress, triggerCelebration, logAppError, roundToNine, calculateGenuineSales, getProductNetRate } from './utils/helpers';
+import { API_URL, LOGO_URL, cacheBypass, getNum, getProp, getSmartImage, calculateSchemeProgress, triggerCelebration, logAppError, roundToNine, calculateGenuineSales, getProductNetRate, normalizeSchemes } from './utils/helpers';
 import { LANGUAGES, t, translateReward } from './utils/translations';
 import { Catalog } from './components/Catalog';
 import PriceList from './components/PriceList';
@@ -689,7 +689,7 @@ function MainApp() {
     .then((r) => r.json())
     .then((res) => {
       if (res && res.success && Array.isArray(res.data)) {
-        setSchemes(res.data);
+        setSchemes(normalizeSchemes(res.data));
       }
     })
     .catch(() => {});

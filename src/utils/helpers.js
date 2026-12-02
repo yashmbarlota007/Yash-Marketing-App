@@ -201,8 +201,32 @@ export function groupProductsByVariant(flatList) {
   });
 }
 
+// 🧹 NORMALIZE SCHEMES (Standardizes Watch Buy 10 Get 1 Free offer & concise labels)
+export function normalizeSchemeEntry(scheme) {
+  if (!scheme || typeof scheme !== 'object') return scheme;
+  const targetLower = String(scheme.target || "").toLowerCase();
+  if (
+    targetLower.includes("astra neo") &&
+    (targetLower.includes("dire") || targetLower.includes("lunar discovery"))
+  ) {
+    return Object.assign({}, scheme, {
+      minQty: 10,
+      reward: "1 Pcs",
+      message: "Buy 10 Get 1 Free"
+    });
+  }
+  return scheme;
+}
+
+export function normalizeSchemes(schemes) {
+  if (!Array.isArray(schemes)) return [];
+  return schemes.map(normalizeSchemeEntry);
+}
+
 // 🟢 SMART SCHEME CALCULATOR (Handles comma separated models and strict name matching)
-export function calculateSchemeProgress(cartItems, scheme) {
+export function calculateSchemeProgress(cartItems, rawScheme) {
+  const scheme = normalizeSchemeEntry(rawScheme);
+  if (!scheme) return { current: 0, required: 0, isUnlocked: false };
   let currentQty = 0;
   const targetStr = String(scheme.target || "").toLowerCase();
   // Split targets by comma so multiple models work automatically
@@ -232,8 +256,9 @@ export function calculateSchemeProgress(cartItems, scheme) {
 }
 
 // 🎁 SMART SCHEME MATCHER (Finds matching active schemes for a product or variant)
-export function getProductSchemes(product, schemes) {
-  if (!product || !schemes || !Array.isArray(schemes) || schemes.length === 0) return [];
+export function getProductSchemes(product, rawSchemes) {
+  const schemes = normalizeSchemes(rawSchemes);
+  if (!product || !schemes || schemes.length === 0) return [];
   
   const name = String(getProp(product, "ProductName") || "").toLowerCase().trim();
   const brand = String(getProp(product, "Brand") || "").toLowerCase().trim();

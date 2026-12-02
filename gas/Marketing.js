@@ -45,12 +45,21 @@ function getSchemes() {
         if (target.toLowerCase().indexOf("hikvision") > -1) {
           continue; // Hikvision has no active offer per user
         }
+        var targetLower = target.toLowerCase();
+        var minQty = Number(data[i][3]);
+        var reward = data[i][6];
+        var message = data[i][7];
+        if (targetLower.indexOf("astra neo") > -1 && (targetLower.indexOf("dire") > -1 || targetLower.indexOf("lunar discovery") > -1)) {
+          minQty = 10;
+          reward = "1 Pcs";
+          message = "Buy 10 Get 1 Free";
+        }
         list.push({
           type: data[i][1], 
           target: data[i][2], 
-          minQty: Number(data[i][3]),
-          reward: data[i][6], 
-          message: data[i][7] 
+          minQty: minQty,
+          reward: reward, 
+          message: message 
         });
       }
     }
