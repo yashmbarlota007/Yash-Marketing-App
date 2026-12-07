@@ -264,13 +264,17 @@ export function OrdersHistoryView(props) {
       const cfg = FULFILLMENT_STAGES_CONFIG[idx] || { id: idx, key: 'stage_' + idx, en: 'Stage ' + (idx + 1), hi: 'स्टेज ' + (idx + 1), mr: 'टप्पा ' + (idx + 1), icon: '📌' };
       const stageName = cfg[lang] || cfg.en;
       const isSkipped = mainContent.toLowerCase().includes('skipped') || mainContent.toLowerCase().includes('didn\'t respond');
+      const isHiddenCustomerPhotoStage = cfg.key === 'balance_check';
 
       // Extract all URLs (supports multiple comma-separated URLs)
       const stagePhotos = [];
       const tokens = mainContent.split(',').map(s => s.trim());
+      let hasUrlToken = false;
       tokens.forEach((tok, tokIdx) => {
         const match = tok.match(/(https?:\/\/[^\s]+)/i);
         if (match) {
+          hasUrlToken = true;
+          if (isHiddenCustomerPhotoStage) return;
           const url = match[1];
           const fileId = getFileId(url);
           const photoLabel = tokens.length > 1 ? `${stageName} (${tokIdx + 1})` : stageName;
@@ -298,11 +302,13 @@ export function OrdersHistoryView(props) {
         stageIndex: idx,
         name: stageName,
         icon: cfg.icon,
-        isCompleted: !isSkipped && (stagePhotos.length > 0 || mainContent.startsWith('[') || mainContent.length > 3),
+        isCompleted: !isSkipped && (stagePhotos.length > 0 || (isHiddenCustomerPhotoStage && hasUrlToken) || mainContent.startsWith('[') || mainContent.length > 3),
         isSkipped: isSkipped,
         time: timeFormatted,
         staff: staffName,
-        details: mainContent.startsWith('[') ? mainContent.replace(/^\[|\]$/g, '') : (stagePhotos.length > 0 ? `${stagePhotos.length} Photo(s) Attached` : mainContent),
+        details: mainContent.startsWith('[')
+          ? mainContent.replace(/^\[|\]$/g, '')
+          : (stagePhotos.length > 0 || (isHiddenCustomerPhotoStage && hasUrlToken) ? 'Photo(s) Attached' : mainContent),
         photos: stagePhotos
       });
     });
