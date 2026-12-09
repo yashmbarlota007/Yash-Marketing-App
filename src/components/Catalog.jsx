@@ -1820,9 +1820,7 @@ export function ProductDetailModal(props) {
                     ? t('item_out_of_stock', lang) 
                     : showOnOrder 
                       ? `${t('on_order_badge', lang)} (${t('on_order_badge_desc', lang)})` 
-                      : (Number.isInteger(stockVal) && stockVal > 0 && stockVal <= 10)
-                        ? (lang === 'mr' ? `फक्त ${stockVal} शिल्लक (In Stock)` : lang === 'hi' ? `केवल ${stockVal} उपलब्ध (In Stock)` : `Only ${stockVal} left in stock`)
-                        : (lang === 'mr' ? 'स्टॉकमध्ये उपलब्ध (In Stock)' : lang === 'hi' ? 'स्टॉक में उपलब्ध (In Stock)' : 'In Stock')}
+                      : (lang === 'mr' ? `स्टॉक: ${stockVal}` : lang === 'hi' ? `स्टॉक: ${stockVal}` : `Stock: ${stockVal}`)}
                 </div>
               </div>
             ) : (
