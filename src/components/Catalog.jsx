@@ -17,6 +17,8 @@ import { ProgressBar } from './SharedUI';
 import { t, translateOfferText, translateReward, translateCategory, translateProductName, translateBrand } from '../utils/translations';
 import {
   buildAppDeepLink,
+  buildProductSharePayload,
+  copyToClipboard,
   generateCatalogPdfBlob,
   generateSingleProductPdfBlob,
   sharePdfFile,
@@ -526,6 +528,8 @@ export function Catalog(props) {
   const [loading, setLoading] = useState(products.length === 0);
   const [pdfSharing, setPdfSharing] = useState(false);
   const [pdfShareModal, setPdfShareModal] = useState(null);
+  const [linkShareModal, setLinkShareModal] = useState(null);
+  const [copiedModalLink, setCopiedModalLink] = useState(false);
   const [schemes, setSchemes] = useState(passedSchemes);
   const [selectedType, setSelectedType] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -897,6 +901,20 @@ export function Catalog(props) {
     }
   };
 
+  const handleShareProductLink = (productObj, activeVarObj) => {
+    const payload = buildProductSharePayload({
+      product: productObj,
+      activeVariant: activeVarObj,
+      customerMode: Boolean(globalProps && globalProps.customerMode),
+      schemes
+    });
+    setCopiedModalLink(false);
+    setLinkShareModal(payload);
+    if (globalProps && typeof globalProps.logSpyData === 'function') {
+      globalProps.logSpyData('Opened Product Link Share', `${payload.prodName} (${payload.itemCode || 'no-code'})`);
+    }
+  };
+
   const updateQty = (product, change) => {
     if (globalProps.customerMode) {
       return;
@@ -1042,9 +1060,20 @@ export function Catalog(props) {
                 </div>
               )}
               <div 
-                className="mt-1 cursor-pointer" 
+                className="mt-1 cursor-pointer relative" 
                 onClick={() => { openProductModal(p); }}
               >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleShareProductLink(p, activeVariant);
+                  }}
+                  title="Copy or Share Product App Link"
+                  className="absolute bottom-1 right-1 bg-white/95 hover:bg-blue-50 text-blue-800 border border-blue-200 w-7 h-7 rounded-full flex items-center justify-center text-[11px] shadow-sm z-20 active:scale-90"
+                >
+                  🔗
+                </button>
                 {smartImg ? (
                   <img 
                     src={smartImg} 
@@ -1163,16 +1192,28 @@ export function Catalog(props) {
                     )}
                   </div>
                 ) : (
-                  <button 
-                    disabled={pdfSharing}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleShareSingleProductPdf(p, activeVariant);
-                    }} 
-                    className="w-full bg-green-600 text-white text-[11px] font-black py-3 rounded-xl flex items-center justify-center gap-1 shadow-sm disabled:opacity-60"
-                  >
-                    {pdfSharing ? '⏳ PDF...' : '📄 SHARE PDF'}
-                  </button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleShareProductLink(p, activeVariant);
+                      }}
+                      className="w-full bg-blue-600 text-white text-[10px] font-black py-3 rounded-xl flex items-center justify-center gap-1 shadow-sm"
+                    >
+                      🔗 LINK
+                    </button>
+                    <button 
+                      disabled={pdfSharing}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleShareSingleProductPdf(p, activeVariant);
+                      }} 
+                      className="w-full bg-green-600 text-white text-[10px] font-black py-3 rounded-xl flex items-center justify-center gap-1 shadow-sm disabled:opacity-60"
+                    >
+                      {pdfSharing ? '⏳...' : '📄 PDF'}
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1461,7 +1502,77 @@ export function Catalog(props) {
           lang={lang}
           pdfSharing={pdfSharing}
           onSharePdf={handleShareSingleProductPdf}
+          onShareLink={handleShareProductLink}
         />
+      )}
+
+      {linkShareModal && (
+        <div className="fixed inset-0 bg-black/70 z-[95] flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl border-t-4 border-blue-600 relative text-center">
+            <button
+              onClick={() => setLinkShareModal(null)}
+              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-gray-100 text-gray-600 font-black text-xs flex items-center justify-center"
+            >
+              ✕
+            </button>
+            <div className="text-3xl mb-2">🔗</div>
+            <h3 className="font-black text-gray-900 text-base">Product App Link Ready!</h3>
+            <p className="text-xs font-extrabold text-blue-900 mt-1 line-clamp-2">
+              {linkShareModal.prodName}
+            </p>
+            <div className="mt-3 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-left">
+              <div className="text-[9px] font-black text-gray-400 uppercase tracking-wider mb-1">
+                Direct Product URL
+              </div>
+              <div className="text-[11px] font-bold text-blue-800 break-all select-all">
+                {linkShareModal.appUrl}
+              </div>
+            </div>
+            <p className="text-[10px] font-semibold text-gray-500 mt-2">
+              Dealer is link par click karega toh seedha app me yahi product open hoga.
+            </p>
+            <div className="flex flex-col gap-2 mt-4">
+              <button
+                onClick={() => {
+                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(linkShareModal.shareText)}`, '_blank');
+                }}
+                className="w-full bg-green-600 hover:bg-green-700 text-white font-black text-xs py-3.5 rounded-xl shadow-md active:scale-95"
+              >
+                📲 SEND LINK ON WHATSAPP
+              </button>
+              <button
+                onClick={async () => {
+                  const ok = await copyToClipboard(linkShareModal.appUrl);
+                  if (ok) setCopiedModalLink(true);
+                  else alert(linkShareModal.appUrl);
+                }}
+                className={`w-full font-black text-xs py-3 rounded-xl border active:scale-95 transition-all ${
+                  copiedModalLink
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-blue-900 text-white border-blue-900'
+                }`}
+              >
+                {copiedModalLink ? '✅ PRODUCT URL COPIED!' : '📋 COPY PRODUCT URL'}
+              </button>
+              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.share({
+                        title: linkShareModal.prodName,
+                        text: linkShareModal.shareText,
+                        url: linkShareModal.appUrl
+                      });
+                    } catch (_) {}
+                  }}
+                  className="w-full bg-slate-100 text-slate-800 border border-slate-200 font-black text-xs py-3 rounded-xl active:scale-95"
+                >
+                  📤 SHARE VIA OTHER APPS
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {pdfShareModal && (
@@ -1540,6 +1651,7 @@ export function ProductDetailModal(props) {
   var schemes = props.schemes || [];
   var lang = props.lang || 'en';
   var onSharePdf = props.onSharePdf;
+  var onShareLink = props.onShareLink;
   var pdfSharing = props.pdfSharing;
   
   var activeItemCode = activeVariants[String(getProp(product, "ItemCode") || "")] || 
@@ -1552,9 +1664,21 @@ export function ProductDetailModal(props) {
   const [imagesList, setImagesList] = useState([]);
   const [isZoomed, setIsZoomed] = useState(false);
   const [zoomScale, setZoomScale] = useState(1.25);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const activeVariantCode = String(getProp(activeVariant, "ItemCode") || "");
   const currentQty = cart[activeVariantCode] ? cart[activeVariantCode].qty : 0;
+
+  useEffect(() => {
+    setLinkCopied(false);
+  }, [activeVariantCode]);
+
+  const productLinkPayload = buildProductSharePayload({
+    product,
+    activeVariant,
+    customerMode: Boolean(globalProps && globalProps.customerMode),
+    schemes
+  });
 
   useEffect(() => {
     const list = [];
@@ -1635,22 +1759,34 @@ export function ProductDetailModal(props) {
       <div className="absolute inset-0" onClick={onClose}></div>
       <div className="bg-white w-full max-w-md rounded-t-3xl overflow-hidden max-h-[88vh] flex flex-col animate-slide-up shadow-2xl relative z-10 font-sans">
         <div className="w-12 h-1.5 bg-gray-300 rounded-full mx-auto my-3 cursor-pointer" onClick={onClose}></div>
-        {typeof onSharePdf === 'function' && (
-          <button
-            disabled={pdfSharing}
-            onClick={() => onSharePdf(product, activeVariant)}
-            className="absolute right-16 top-3 bg-green-600 text-white font-black text-[10px] px-3 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-green-700 z-20 active:scale-95 disabled:opacity-60"
-            title="Share Product PDF on WhatsApp"
+        <div className="absolute right-4 top-3 flex items-center gap-1.5 z-20">
+          {typeof onShareLink === 'function' && (
+            <button
+              type="button"
+              onClick={() => onShareLink(product, activeVariant)}
+              className="bg-blue-600 text-white font-black text-[10px] px-2.5 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-blue-700 active:scale-95"
+              title="Share or Copy Product URL Link"
+            >
+              🔗 Link
+            </button>
+          )}
+          {typeof onSharePdf === 'function' && (
+            <button
+              disabled={pdfSharing}
+              onClick={() => onSharePdf(product, activeVariant)}
+              className="bg-green-600 text-white font-black text-[10px] px-2.5 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-green-700 active:scale-95 disabled:opacity-60"
+              title="Share Product PDF on WhatsApp"
+            >
+              {pdfSharing ? '⏳ PDF' : '📄 PDF'}
+            </button>
+          )}
+          <button 
+            onClick={onClose} 
+            className="bg-gray-100 text-gray-700 font-extrabold w-8 h-8 rounded-full flex items-center justify-center shadow-sm hover:bg-gray-200"
           >
-            {pdfSharing ? '⏳ PDF' : '📄 PDF'}
+            ✕
           </button>
-        )}
-        <button 
-          onClick={onClose} 
-          className="absolute right-5 top-3 bg-gray-100 text-gray-700 font-extrabold w-8 h-8 rounded-full flex items-center justify-center shadow-sm hover:bg-gray-200 z-20"
-        >
-          ✕
-        </button>
+        </div>
 
         <div className="overflow-y-auto no-scrollbar pb-48">
           <div 
@@ -1932,6 +2068,51 @@ export function ProductDetailModal(props) {
               );
             })()}
 
+            {/* 🔗 DIRECT PRODUCT URL BOX (1-TAP COPY / SEND TO DEALER) */}
+            <div className="mt-4 bg-blue-50/70 border border-blue-200 rounded-2xl p-3">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="text-[10px] font-black text-blue-900 uppercase tracking-wider flex items-center gap-1">
+                  <span>🔗</span> Product App Link
+                </span>
+                <span className="text-[9px] font-bold text-blue-700">
+                  Dealer link se seedha app me open hoga
+                </span>
+              </div>
+              <div className="bg-white border border-blue-100 rounded-xl px-2.5 py-2 text-[10px] font-bold text-blue-800 break-all select-all">
+                {productLinkPayload.appUrl}
+              </div>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyToClipboard(productLinkPayload.appUrl);
+                    if (ok) {
+                      setLinkCopied(true);
+                      setTimeout(() => setLinkCopied(false), 2500);
+                    } else {
+                      alert(productLinkPayload.appUrl);
+                    }
+                  }}
+                  className={`py-2 px-3 rounded-xl text-[11px] font-black border active:scale-95 transition-all ${
+                    linkCopied
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white text-blue-900 border-blue-300'
+                  }`}
+                >
+                  {linkCopied ? '✅ Link Copied!' : '📋 Copy Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(productLinkPayload.shareText)}`, '_blank');
+                  }}
+                  className="py-2 px-3 rounded-xl text-[11px] font-black bg-green-600 hover:bg-green-700 text-white shadow-xs active:scale-95"
+                >
+                  📲 Send on WhatsApp
+                </button>
+              </div>
+            </div>
+
             <div className="mt-6">
               <h3 className="font-extrabold text-sm text-gray-900 mb-3 tracking-wide uppercase">
                 {t('key_highlights', lang)}
@@ -1997,18 +2178,32 @@ export function ProductDetailModal(props) {
               </div>
             </React.Fragment>
           ) : (
-            <button 
-              disabled={pdfSharing}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (typeof onSharePdf === 'function') {
-                  onSharePdf(product, activeVariant);
-                }
-              }} 
-              className="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-black py-4 rounded-xl shadow-lg flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-60"
-            >
-              {pdfSharing ? '⏳ Generating PDF...' : ('📄 ' + t('share_with_dealer', lang) + ' (PDF)')}
-            </button>
+            <div className="w-full grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (typeof onShareLink === 'function') {
+                    onShareLink(product, activeVariant);
+                  }
+                }}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-black py-4 rounded-xl shadow-lg flex items-center justify-center gap-1.5 active:scale-95"
+              >
+                🔗 Share Link
+              </button>
+              <button 
+                disabled={pdfSharing}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (typeof onSharePdf === 'function') {
+                    onSharePdf(product, activeVariant);
+                  }
+                }} 
+                className="w-full bg-green-600 hover:bg-green-700 text-white text-xs font-black py-4 rounded-xl shadow-lg flex items-center justify-center gap-1.5 active:scale-95 disabled:opacity-60"
+              >
+                {pdfSharing ? '⏳ PDF...' : '📄 Share PDF'}
+              </button>
+            </div>
           )}
         </div>
       </div>

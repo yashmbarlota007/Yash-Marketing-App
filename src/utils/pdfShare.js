@@ -1,4 +1,4 @@
-import { getNum, getProp, getSmartImage, getProductSchemes } from './helpers';
+import { getNum, getProp, getSmartImage, getProductSchemes, getProductNetRate } from './helpers';
 
 const APP_ORIGIN = 'https://yash-marketing-app.vercel.app';
 const JSPDF_CDNS = [
@@ -27,12 +27,78 @@ export function getAppBaseUrl() {
 
 export function buildAppDeepLink({ category, itemCode, productName } = {}) {
   const base = getAppBaseUrl();
+  const cleanCode = String(itemCode || '').trim();
+  if (cleanCode) {
+    return `${base}/?product=${encodeURIComponent(cleanCode)}`;
+  }
   const params = new URLSearchParams();
   params.set('view', 'catalog');
   if (category) params.set('category', String(category).trim());
-  if (itemCode) params.set('product', String(itemCode).trim());
   if (productName) params.set('name', String(productName).trim().slice(0, 80));
   return `${base}/?${params.toString()}`;
+}
+
+export async function copyToClipboard(text) {
+  const str = String(text || '');
+  if (!str) return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(str);
+      return true;
+    }
+  } catch (_) {}
+  try {
+    const el = document.createElement('textarea');
+    el.value = str;
+    el.setAttribute('readonly', '');
+    el.style.position = 'fixed';
+    el.style.left = '-9999px';
+    document.body.appendChild(el);
+    el.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(el);
+    return Boolean(ok);
+  } catch (_) {
+    return false;
+  }
+}
+
+export function buildProductSharePayload({
+  product,
+  activeVariant,
+  customerMode = false,
+  schemes = []
+} = {}) {
+  const target = activeVariant || product || {};
+  const prodName = String(getProp(product || target, 'ProductName') || getProp(target, 'ProductName') || 'Product').trim();
+  const itemCode = String(getProp(target, 'ItemCode') || '').trim();
+  const itemCat = String(getProp(target, 'Type') || getProp(target, 'Category') || '').trim();
+  const dp = getNum(getProp(target, 'DealerPrice') || target.DealerPrice || target.rate || target.price);
+  const mrp = getNum(getProp(target, 'MRP') || target.MRP);
+  const netRateInfo = !customerMode ? getProductNetRate(target, schemes) : null;
+  const appUrl = buildAppDeepLink({ category: itemCat, itemCode, productName: prodName });
+
+  const lines = [`🔥 *${prodName}*`];
+  if (!customerMode && dp > 0) {
+    let priceLine = `💰 Dealer Price: ₹${dp.toLocaleString('en-IN')}`;
+    if (netRateInfo && netRateInfo.netPrice && netRateInfo.netPrice < dp) {
+      priceLine += ` (Net: ₹${netRateInfo.netPrice.toLocaleString('en-IN')})`;
+    }
+    lines.push(priceLine);
+  } else if (mrp > 0) {
+    lines.push(`🏷️ Price: ₹${mrp.toLocaleString('en-IN')}`);
+  }
+  lines.push(`📲 App me dekhne ke liye link open karein:\n${appUrl}`);
+
+  return {
+    prodName,
+    itemCode,
+    itemCat,
+    dp,
+    mrp,
+    appUrl,
+    shareText: lines.join('\n')
+  };
 }
 
 export async function ensureJsPdf() {
