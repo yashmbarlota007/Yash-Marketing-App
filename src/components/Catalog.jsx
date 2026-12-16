@@ -904,12 +904,7 @@ export function Catalog(props) {
     const stockVal = getNum(getProp(product, "Stock"));
     const brandStr = String(getProp(product, "Brand") || "").toUpperCase();
     const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
-    const prodName = String(getProp(product, "ProductName") || "").toLowerCase();
-    const prodType = String(getProp(product, "Type") || "").toLowerCase();
-    const isCable = prodName.includes("cable") || prodType.includes("cable");
-    const actualChange = isCable ? (change > 0 ? 5 : -5) : change;
-    
-    const newQty = (updated[itemCode] ? updated[itemCode].qty : 0) + actualChange;
+    const newQty = (updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
     
     if (newQty > maxLimit && maxLimit > 0 && !isAlwaysLiveBrand) {
@@ -1036,35 +1031,37 @@ export function Catalog(props) {
                 </div>
               )}
               <div 
-                className="mt-1 cursor-pointer relative" 
+                className="mt-1 cursor-pointer" 
                 onClick={() => { openProductModal(p); }}
               >
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleShareProductLink(p, activeVariant);
-                  }}
-                  title="Copy or Share Product App Link"
-                  className="absolute bottom-1 right-1 bg-white/95 hover:bg-blue-50 text-blue-800 border border-blue-200 w-7 h-7 rounded-full flex items-center justify-center text-[11px] shadow-sm z-20 active:scale-90"
-                >
-                  🔗
-                </button>
-                {smartImg ? (
-                  <img 
-                    src={smartImg} 
-                    className={`h-32 w-full object-contain mb-2 p-1 ${isOutOfStock ? 'grayscale opacity-50' : ''}`} 
-                    onError={(e) => { 
-                      e.target.onerror = null; 
-                      e.target.src = 'https://ui-avatars.com/api/?name=No+Image&background=f3f4f6&color=9ca3af'; 
-                    }} 
-                    alt={name} 
-                  /> 
-                ) : (
-                  <div className="h-32 bg-gray-50 rounded flex items-center justify-center text-gray-300 text-xs mb-2">
-                    No Image
-                  </div>
-                )}
+                <div className="relative mb-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleShareProductLink(p, activeVariant);
+                    }}
+                    title="Copy or Share Product App Link"
+                    className="absolute bottom-1 right-1 bg-white/95 hover:bg-blue-50 text-blue-800 border border-blue-200 w-7 h-7 rounded-full flex items-center justify-center text-[11px] shadow-sm z-20 active:scale-90"
+                  >
+                    🔗
+                  </button>
+                  {smartImg ? (
+                    <img 
+                      src={smartImg} 
+                      className={`h-32 w-full object-contain p-1 ${isOutOfStock ? 'grayscale opacity-50' : ''}`} 
+                      onError={(e) => { 
+                        e.target.onerror = null; 
+                        e.target.src = 'https://ui-avatars.com/api/?name=No+Image&background=f3f4f6&color=9ca3af'; 
+                      }} 
+                      alt={name} 
+                    /> 
+                  ) : (
+                    <div className="h-32 bg-gray-50 rounded flex items-center justify-center text-gray-300 text-xs">
+                      No Image
+                    </div>
+                  )}
+                </div>
                 <h3 className={`font-bold text-xs leading-snug line-clamp-2 h-8 ${isOutOfStock ? 'text-gray-400' : ''}`}>
                   {translateProductName(name, lang)}
                 </h3>

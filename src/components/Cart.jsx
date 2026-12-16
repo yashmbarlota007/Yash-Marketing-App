@@ -340,13 +340,7 @@ export function Cart(props) {
     
     const isAlwaysLiveBrand = String(getProp(product, "Brand") || "").toUpperCase().includes("HIKVISION") || String(getProp(product, "Brand") || "").toUpperCase().includes("VELOCITY");
     const stockVal = getNum(getProp(product, "Stock"));
-    const prodName = String(getProp(product, "ProductName") || "").toLowerCase();
-    const prodType = String(getProp(product, "Type") || getProp(product, "Category") || "").toLowerCase();
-    
-    const isCable = prodName.includes("cable") || prodType.includes("cable");
-    const actualChange = isCable ? (change > 0 ? 5 : -5) : change;
-    
-    const newQty = getNum(updated[itemCode] ? updated[itemCode].qty : 0) + actualChange;
+    const newQty = getNum(updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
     
     if (newQty > maxLimit && maxLimit > 0 && !isAlwaysLiveBrand) {

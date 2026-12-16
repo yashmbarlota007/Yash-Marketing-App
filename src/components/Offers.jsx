@@ -112,13 +112,7 @@ export default function OffersView(props) {
     const brandStr = String(getProp(product, "Brand") || "").toUpperCase();
     const nameStr = String(getProp(product, "ProductName") || "").toUpperCase();
     const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY") || nameStr.includes("HIKVISION") || nameStr.includes("VELOCITY");
-    
-    const prodName = String(getProp(product, "ProductName") || "").toLowerCase();
-    const prodType = String(getProp(product, "Type") || getProp(product, "Category") || "").toLowerCase();
-    const isCable = prodName.includes("cable") || prodType.includes("cable");
-    const actualChange = isCable ? (change > 0 ? 5 : -5) : change;
-    
-    const newQty = getNum(updated[itemCode] ? updated[itemCode].qty : 0) + actualChange;
+    const newQty = getNum(updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
     
     if (newQty > maxLimit && maxLimit > 0 && !isAlwaysLiveBrand) {

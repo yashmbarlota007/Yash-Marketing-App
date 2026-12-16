@@ -68,13 +68,8 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
       return;
     }
 
-    const prodName = String(getProp(product, "ProductName") || "").toLowerCase();
-    const prodType = String(getProp(product, "Type") || "").toLowerCase();
-    const isCable = prodName.includes("cable") || prodType.includes("cable");
-    const actualChange = isCable ? (change > 0 ? 5 : -5) : change;
-
     const updated = Object.assign({}, cart);
-    const newQty = (updated[itemCode] ? updated[itemCode].qty : 0) + actualChange;
+    const newQty = (updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
 
     if (newQty > maxLimit && maxLimit > 0 && !isAlwaysLiveBrand) {
