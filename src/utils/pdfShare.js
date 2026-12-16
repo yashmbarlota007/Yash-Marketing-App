@@ -1,4 +1,4 @@
-import { getNum, getProp, getSmartImage, getProductSchemes, getProductNetRate } from './helpers';
+import { getNum, getProp, getSmartImage, getProductSchemes, getProductNetRate, isAlwaysLiveBrandProduct } from './helpers';
 
 const APP_ORIGIN = 'https://yash-marketing-app.vercel.app';
 const JSPDF_CDNS = [
@@ -334,7 +334,7 @@ export async function generateCatalogPdfBlob({
     const mrpVal = getNum(getProp(v, 'MRP'));
     const dealerVal = getNum(getProp(v, 'DealerPrice'));
     const stockVal = getNum(getProp(v, 'Stock'));
-    const isAlwaysLive = brand.includes('HIKVISION') || brand.includes('VELOCITY');
+    const isAlwaysLive = isAlwaysLiveBrandProduct(v);
     const stockText = stockVal > 0 ? `In Stock (${stockVal})` : isAlwaysLive ? 'Available On Order' : 'Out of Stock';
     const schemeTag = formatSchemeTag(v, schemes);
 

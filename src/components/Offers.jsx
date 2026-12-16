@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { t, translateOfferText, translateReward, translateProductName } from '../utils/translations';
-import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate, normalizeSchemes } from '../utils/helpers';
+import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate, normalizeSchemes, isAlwaysLiveBrandProduct } from '../utils/helpers';
 
 
 // 🎯 VERIFIED HIGH-RESOLUTION HERO PRODUCT IMAGES FOR SCHEME CAMPAIGNS
@@ -109,9 +109,7 @@ export default function OffersView(props) {
     if (!itemCode) return;
     
     const stockVal = getNum(getProp(product, "Stock"));
-    const brandStr = String(getProp(product, "Brand") || "").toUpperCase();
-    const nameStr = String(getProp(product, "ProductName") || "").toUpperCase();
-    const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY") || nameStr.includes("HIKVISION") || nameStr.includes("VELOCITY");
+    const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(product);
     const newQty = getNum(updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
     
@@ -167,10 +165,7 @@ export default function OffersView(props) {
 
     eligibleProducts = eligibleProducts.filter((p) => {
       const stockVal = getNum(getProp(p, "Stock"));
-      const brandStr = String(getProp(p, "Brand") || "").toUpperCase();
-      const nameStr = String(getProp(p, "ProductName") || "").toUpperCase();
-      const isAlwaysLive = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY") || nameStr.includes("HIKVISION") || nameStr.includes("VELOCITY");
-      return stockVal > 0 || isAlwaysLive;
+      return stockVal > 0 || isAlwaysLiveBrandProduct(p);
     });
 
     if (eligibleProducts.length === 0) {
@@ -261,10 +256,7 @@ export default function OffersView(props) {
         // Filter in-stock or always-live
         const liveMatched = matchedProds.filter(p => {
           const stockVal = getNum(getProp(p, "Stock"));
-          const brandStr = String(getProp(p, "Brand") || "").toUpperCase();
-          const nameStr = String(getProp(p, "ProductName") || "").toUpperCase();
-          const isAlwaysLive = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY") || nameStr.includes("HIKVISION") || nameStr.includes("VELOCITY");
-          return stockVal > 0 || isAlwaysLive;
+          return stockVal > 0 || isAlwaysLiveBrandProduct(p);
         });
 
         const effectiveProds = liveMatched.length > 0 ? liveMatched : matchedProds;
@@ -656,9 +648,7 @@ export default function OffersView(props) {
                   const smartImg = getSmartImage(activeVariant);
                   const dealerVal = getNum(getProp(activeVariant, "DealerPrice"));
                   const stockVal = getNum(getProp(activeVariant, "Stock"));
-                  const brandStr = String(getProp(activeVariant, "Brand") || "").toUpperCase();
-                  const nameStr = String(getProp(activeVariant, "ProductName") || "").toUpperCase();
-                  const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY") || nameStr.includes("HIKVISION") || nameStr.includes("VELOCITY");
+                  const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
                   const showOnOrder = isAlwaysLiveBrand && stockVal <= 0;
 
                   return (

@@ -7,6 +7,7 @@ import {
   calculateSchemeProgress, 
   getProductSchemes,
   normalizeSchemes,
+  isAlwaysLiveBrandProduct,
   compressImageFile,
   PHONEPE_QR_URL, 
   OFFICE_NUMBER,
@@ -338,7 +339,7 @@ export function Cart(props) {
     const itemCode = String(getProp(product, "ItemCode") || "");
     if (!itemCode) return;
     
-    const isAlwaysLiveBrand = String(getProp(product, "Brand") || "").toUpperCase().includes("HIKVISION") || String(getProp(product, "Brand") || "").toUpperCase().includes("VELOCITY");
+    const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(product);
     const stockVal = getNum(getProp(product, "Stock"));
     const newQty = getNum(updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
@@ -526,8 +527,7 @@ export function Cart(props) {
                 var itemName = String(getProp(item, "ProductName") || "Premium Item");
                 var dealerPrice = getNum(getProp(item, "DealerPrice"));
                 var itemCode = String(getProp(item, "ItemCode") || "");
-                var brandStr = String(getProp(item, "Brand") || "").toUpperCase();
-                var showOnOrder = (brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY")) && getNum(getProp(item, "Stock")) <= 0;
+                var showOnOrder = isAlwaysLiveBrandProduct(item) && getNum(getProp(item, "Stock")) <= 0;
                 var currentQty = getNum(item.qty);
 
                 return (

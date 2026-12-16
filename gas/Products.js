@@ -28,7 +28,7 @@ function getProducts() {
       product["MoreImages"] = moreImagesArray.join(" | ");
       
       var brandCheck = (product["Brand"] || product["brand"] || "").toString().toUpperCase();
-      if (brandCheck.indexOf("HIKVISION") > -1 || brandCheck.indexOf("VELOCITY") > -1) {
+      if (brandCheck.indexOf("HIKVISION") > -1 || brandCheck.indexOf("VELOCITY") > -1 || brandCheck.indexOf("STUFFCOOL") > -1) {
         product["BackendAlwaysLive"] = true; 
       } else {
         product["BackendAlwaysLive"] = false;

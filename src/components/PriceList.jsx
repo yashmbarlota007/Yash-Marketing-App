@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { getProp, getNum, getSmartImage, getProductNetRate } from '../utils/helpers';
+import { getProp, getNum, getSmartImage, getProductNetRate, isAlwaysLiveBrandProduct } from '../utils/helpers';
 import { t } from '../utils/translations';
 
 export default function PriceList({ products = [], cart = {}, setCart, setView, user = {}, globalProps = {}, lang = 'en', schemes = [] }) {
@@ -61,8 +61,7 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
     if (!itemCode) return;
 
     const stockVal = getNum(getProp(product, "Stock"));
-    const brandStr = String(getProp(product, "Brand") || "").toUpperCase();
-    const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
+    const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(product);
     if (stockVal <= 0 && !isAlwaysLiveBrand) {
       alert("This item is currently out of stock!");
       return;
@@ -162,8 +161,7 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
           const isCollapsed = !!collapsedGroups[group.groupTitle];
           const groupInStockCount = group.items.filter(p => {
             const stockVal = getNum(getProp(p, "Stock"));
-            const brandStr = String(getProp(p, "Brand") || "").toUpperCase();
-            return stockVal > 0 || brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
+            return stockVal > 0 || isAlwaysLiveBrandProduct(p);
           }).length;
 
           return (
@@ -200,8 +198,7 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                     const brand = String(getProp(item, "Brand") || "");
                     const category = String(getProp(item, "Type") || getProp(item, "Category") || "");
                     const stockVal = getNum(getProp(item, "Stock"));
-                    const brandStr = brand.toUpperCase();
-                    const isAlwaysLive = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
+                    const isAlwaysLive = isAlwaysLiveBrandProduct(item);
                     const isInStock = stockVal > 0 || isAlwaysLive;
                     const dealerPrice = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
                     const mrp = getNum(getProp(item, "MRP") || item.MRP || item.mrp);

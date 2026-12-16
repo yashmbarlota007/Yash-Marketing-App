@@ -8,6 +8,7 @@ import {
   calculateSchemeProgress,
   getProductSchemes,
   getProductNetRate,
+  isAlwaysLiveBrandProduct,
   triggerCelebration,
   roundToNine,
   calculateGenuineSales,
@@ -704,8 +705,7 @@ export function Catalog(props) {
 
     const inStockLocal = products.filter((p) => {
       const stockVal = getNum(getProp(p, 'Stock'));
-      const brandStr = String(getProp(p, 'Brand') || '').toUpperCase();
-      return stockVal > 0 || brandStr.includes('HIKVISION') || brandStr.includes('VELOCITY');
+      return stockVal > 0 || isAlwaysLiveBrandProduct(p);
     });
     const searchPool = [
       ...groupProductsByVariant(inStockLocal),
@@ -902,8 +902,7 @@ export function Catalog(props) {
     }
     
     const stockVal = getNum(getProp(product, "Stock"));
-    const brandStr = String(getProp(product, "Brand") || "").toUpperCase();
-    const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
+    const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(product);
     const newQty = (updated[itemCode] ? updated[itemCode].qty : 0) + change;
     const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
     
@@ -952,8 +951,7 @@ export function Catalog(props) {
   // ==========================================
   const inStockFlat = products.filter((p) => {
     const stockVal = getNum(getProp(p, "Stock"));
-    const brandStr = String(getProp(p, "Brand") || "").toUpperCase();
-    return stockVal > 0 || brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
+    return stockVal > 0 || isAlwaysLiveBrandProduct(p);
   });
   
   const inStockProducts = groupProductsByVariant(inStockFlat);
@@ -977,8 +975,7 @@ export function Catalog(props) {
           const hasDiscount = mrpVal > dealerVal && dealerVal > 0;
           const stockVal = getNum(getProp(activeVariant, "Stock"));
           const isNewItem = String(getProp(activeVariant, "IsNew")).toUpperCase() === "TRUE" || String(getProp(activeVariant, "Tags")).toUpperCase().includes("NEW");
-          const brandStr = String(getProp(activeVariant, "Brand") || "").toUpperCase();
-          const isAlwaysLiveBrand = brandStr.includes("HIKVISION") || brandStr.includes("VELOCITY");
+          const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
           const showOnOrder = isAlwaysLiveBrand && stockVal <= 0;
           const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
           const itemSchemes = getProductSchemes(activeVariant || p, schemes);
@@ -1723,7 +1720,7 @@ export function ProductDetailModal(props) {
   var activeBrand = String(getProp(activeVariant, "Brand") || "Premium");
   var activeType = String(getProp(activeVariant, "Type") || getProp(activeVariant, "Category") || "Accessories");
   var stockVal = getNum(getProp(activeVariant, "Stock"));
-  const isAlwaysLiveBrand = activeBrand.toUpperCase().includes("HIKVISION") || activeBrand.toUpperCase().includes("VELOCITY");
+  const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
   const showOnOrder = isAlwaysLiveBrand && stockVal <= 0;
   const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
 

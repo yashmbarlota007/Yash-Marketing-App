@@ -18,6 +18,24 @@ export const getNum = (val) => {
   return Number(clean) || 0;
 };
 
+/**
+ * Returns true if the product or brand supports "On Order" / always-live ordering
+ * even when warehouse stock is 0 (Hikvision, Velocity, Stuffcool).
+ */
+export function isAlwaysLiveBrandProduct(productOrBrand) {
+  if (!productOrBrand) return false;
+  if (typeof productOrBrand === 'string') {
+    const b = productOrBrand.toUpperCase();
+    return b.includes('HIKVISION') || b.includes('VELOCITY') || b.includes('STUFFCOOL');
+  }
+  const brandStr = String(getProp(productOrBrand, 'Brand') || '').toUpperCase();
+  const nameStr = String(getProp(productOrBrand, 'ProductName') || '').toUpperCase();
+  return (
+    brandStr.includes('HIKVISION') || brandStr.includes('VELOCITY') || brandStr.includes('STUFFCOOL') ||
+    nameStr.includes('HIKVISION') || nameStr.includes('VELOCITY') || nameStr.includes('STUFFCOOL')
+  );
+}
+
 
 // 🎯 9 / 49 / 99 Wholesale Pricing Round Figure Formatter
 // ?? Respect exact baseline sheet price without forced 9/49/99 rounding
