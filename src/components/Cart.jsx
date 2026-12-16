@@ -302,18 +302,11 @@ export function Cart(props) {
     totalFreebieCost += (freeQty * 1); 
   });
 
-  // 🎯 Target Achievement Bonus Calculation (+2% for Monthly, +2% for Quarterly, up to +4%)
-  // 🚫 Target discount applies ONLY to regular non-offer accessories! Zero target discount on offer products & smartphones!
-  const targetBonusPercent = Number(targetStats.targetDiscountPercent) || (
-    ((targetStats.monthlyUnlocked || (targetStats.monthlyTarget > 0 && targetStats.monthlyAchieved >= targetStats.monthlyTarget)) ? 2 : 0) +
-    ((targetStats.quarterlyUnlocked || (targetStats.quarterlyTarget > 0 && targetStats.quarterlyAchieved >= targetStats.quarterlyTarget)) ? 2 : 0)
-  );
+  // Target achievement extra discount (2% monthly / 2% quarterly) disabled per user request
+  const targetBonusPercent = 0;
+  const targetDiscountAmount = 0;
 
-  const targetDiscountAmount = (targetBonusPercent > 0 && discountableRegularAmount > 0)
-    ? Math.round(discountableRegularAmount * (targetBonusPercent / 100))
-    : 0;
-
-  const regularFinalAmount = Math.max(0, totalComboValue + offerItemsAmount + (discountableRegularAmount - bulkDiscountAmount - cashDiscountAmount - targetDiscountAmount) + totalFreebieCost);
+  const regularFinalAmount = Math.max(0, totalComboValue + offerItemsAmount + (discountableRegularAmount - bulkDiscountAmount - cashDiscountAmount) + totalFreebieCost);
   const finalAmount = regularFinalAmount + smartphoneAmount;
 
   // ==========================================
@@ -417,9 +410,6 @@ export function Cart(props) {
     }
     if (combosApplied > 0) {
       itemsList.push(`🎁 APPLIED: Combo Offer (${combosApplied}x) - Saved ₹${comboDiscountAmount}`);
-    }
-    if (targetDiscountAmount > 0) {
-      itemsList.push(`🎯 APPLIED: Target Achievement Bonus (${targetBonusPercent}%) - Saved ₹${targetDiscountAmount}`);
     }
     const cashDiscountLabel = paymentMode === 'DAILY'
       ? 'Daily Collection Discount (2%)'
@@ -730,16 +720,6 @@ export function Cart(props) {
                 </span>
                 <span className="font-black text-sm">
                   -₹{cashDiscountAmount.toLocaleString('en-IN')}
-                </span>
-              </div>
-            )}
-            {targetDiscountAmount > 0 && (
-              <div className="flex justify-between items-center mt-2 text-emerald-700 bg-emerald-50 p-2 rounded-xl border border-emerald-200">
-                <span className="font-black uppercase text-[10px] flex items-center gap-1">
-                  <span>🎯</span> {t('target_discount_label', lang)} ({targetBonusPercent}%)
-                </span>
-                <span className="font-black text-sm">
-                  -₹{targetDiscountAmount.toLocaleString('en-IN')}
                 </span>
               </div>
             )}

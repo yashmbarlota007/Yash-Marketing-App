@@ -74,7 +74,7 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
 
   const mUnlocked = mTarget > 0 && mAchieved >= mTarget;
   const qUnlocked = qTarget > 0 && qAchieved >= qTarget;
-  const totalBonusPercent = (mUnlocked ? 2 : 0) + (qUnlocked ? 2 : 0);
+  const totalBonusPercent = 0;
 
   const monthlyBills = (targetStats && Array.isArray(targetStats.monthlyBills) && targetStats.monthlyBills.length > 0)
     ? targetStats.monthlyBills
@@ -105,9 +105,9 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
           </h3>
         </div>
 
-        {totalBonusPercent > 0 ? (
-          <span className="bg-gradient-to-r from-amber-400 to-yellow-300 text-gray-950 text-[10px] font-black px-2.5 py-1 rounded-full shadow-md animate-pulse flex items-center gap-1">
-            <span>🎉</span> {t('target_discount_active_badge', lang, { percent: totalBonusPercent })}
+        {(mUnlocked || qUnlocked) ? (
+          <span className="bg-gradient-to-r from-emerald-400 to-green-300 text-gray-950 text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1">
+            <span>🎉</span> {t('target_unlocked_badge', lang)}
           </span>
         ) : (
           <span className="bg-blue-800/80 text-blue-200 text-[9px] font-bold px-2 py-0.5 rounded-full border border-blue-600/50">
@@ -153,11 +153,11 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
               <span>{t('achieved', lang)}: <b className="text-white font-black">₹{mAchieved.toLocaleString('en-IN')}</b></span>
               {mUnlocked ? (
                 <span className="text-green-300 font-black flex items-center gap-0.5">
-                  <span>✨</span> {t('target_bonus_2', lang)}
+                  <span>✨</span> {t('target_unlocked_badge', lang)}
                 </span>
               ) : (
                 <span className="text-amber-200 font-bold">
-                  {t('remaining', lang)}: ₹{Math.max(0, mTarget - mAchieved).toLocaleString('en-IN')} {t('target_extra_discount_badge', lang)}
+                  {t('remaining', lang)}: ₹{Math.max(0, mTarget - mAchieved).toLocaleString('en-IN')}
                 </span>
               )}
             </div>
@@ -199,25 +199,17 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
               <span>{t('achieved', lang)}: <b className="text-white font-black">₹{qAchieved.toLocaleString('en-IN')}</b></span>
               {qUnlocked ? (
                 <span className="text-green-300 font-black flex items-center gap-0.5">
-                  <span>✨</span> {t('target_bonus_2', lang)}
+                  <span>✨</span> {t('target_unlocked_badge', lang)}
                 </span>
               ) : (
                 <span className="text-cyan-200 font-bold">
-                  {t('remaining', lang)}: ₹{Math.max(0, qTarget - qAchieved).toLocaleString('en-IN')} {t('target_extra_discount_badge', lang)}
+                  {t('remaining', lang)}: ₹{Math.max(0, qTarget - qAchieved).toLocaleString('en-IN')}
                 </span>
               )}
             </div>
           </div>
         )}
       </div>
-
-      {/* Celebration Banner */}
-      {totalBonusPercent > 0 && (
-        <div className="mt-3 bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-400/40 rounded-xl p-2.5 text-center text-[11px] font-bold text-green-200 flex items-center justify-center gap-1.5">
-          <span>🎁</span>
-          <span>{totalBonusPercent === 4 ? t('target_bonus_4', lang) : t('target_bonus_2', lang)}</span>
-        </div>
-      )}
 
       {/* 📊 INTERACTIVE TARGET DETAILS & BREAKDOWN MODAL */}
       {activeModal && (
@@ -271,7 +263,7 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
                       {lang === 'mr' ? 'उद्दिष्ट १००%+ पूर्ण झाले!' : lang === 'hi' ? 'टारगेट १००%+ पूरा हो गया!' : '100%+ Target Achieved!'}
                     </div>
                     <div className="text-[10px] text-emerald-100 font-semibold">
-                      {lang === 'mr' ? '+२% अतिरिक्त होलसेल सूट सक्रिय झाली आहे.' : lang === 'hi' ? '+२% अतिरिक्त होलसेल छूट सक्रिय हो गई है।' : '+2% Extra Wholesale Discount is ACTIVE.'}
+                      {lang === 'mr' ? 'तुमचे ठरवलेले उद्दिष्ट पूर्ण झाले आहे!' : lang === 'hi' ? 'आपका निर्धारित टारगेट पूरा हो गया है!' : 'Your target goal has been achieved!'}
                     </div>
                   </div>
                 </div>
@@ -284,10 +276,10 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
                     </div>
                     <div className="text-[10px] text-blue-200">
                       {lang === 'mr'
-                        ? `आणखी ₹${(activeModal === 'monthly' ? Math.max(0, mTarget - mAchieved) : Math.max(0, qTarget - qAchieved)).toLocaleString('en-IN')} ची खरेदी करून +२% अतिरिक्त सूट मिळवा.`
+                        ? `उद्दिष्ट पूर्ण करण्यासाठी आणखी ₹${(activeModal === 'monthly' ? Math.max(0, mTarget - mAchieved) : Math.max(0, qTarget - qAchieved)).toLocaleString('en-IN')} ची खरेदी बाकी आहे.`
                         : lang === 'hi'
-                        ? `₹${(activeModal === 'monthly' ? Math.max(0, mTarget - mAchieved) : Math.max(0, qTarget - qAchieved)).toLocaleString('en-IN')} की और खरीद करके +२% अतिरिक्त छूट पाएं।`
-                        : `Purchase ₹${(activeModal === 'monthly' ? Math.max(0, mTarget - mAchieved) : Math.max(0, qTarget - qAchieved)).toLocaleString('en-IN')} more to unlock +2% Extra Discount.`
+                        ? `टारगेट पूरा करने के लिए ₹${(activeModal === 'monthly' ? Math.max(0, mTarget - mAchieved) : Math.max(0, qTarget - qAchieved)).toLocaleString('en-IN')} की और खरीद बाकी है।`
+                        : `Purchase ₹${(activeModal === 'monthly' ? Math.max(0, mTarget - mAchieved) : Math.max(0, qTarget - qAchieved)).toLocaleString('en-IN')} more to complete this target.`
                       }
                     </div>
                   </div>
@@ -460,22 +452,6 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
                   ))}
                 </div>
               )}
-            </div>
-
-            {/* Reward Info Box */}
-            <div className="bg-indigo-900/40 border border-indigo-500/30 rounded-2xl p-3 mb-4 text-center">
-              <div className="text-xs font-black text-amber-300 flex items-center justify-center gap-1">
-                <span>✨</span>
-                <span>{lang === 'mr' ? '+२% अतिरिक्त होलसेल सूट' : lang === 'hi' ? '+२% अतिरिक्त होलसेल छूट' : '+2% Extra Wholesale Discount'}</span>
-              </div>
-              <p className="text-[10px] text-blue-200 mt-1 leading-relaxed">
-                {lang === 'mr' 
-                  ? 'उद्दिष्ट पूर्ण झाल्यावर प्रत्येक ऑर्डरवर आपोआप २% अतिरिक्त सूट लागू होते.'
-                  : lang === 'hi'
-                  ? 'टारगेट पूरा होते ही हर ऑर्डर पर अपने आप २% अतिरिक्त छूट लागू हो जाती है।'
-                  : 'Once the target is achieved, an extra 2% discount is automatically applied to all orders.'
-                }
-              </p>
             </div>
 
             {/* Action Buttons */}

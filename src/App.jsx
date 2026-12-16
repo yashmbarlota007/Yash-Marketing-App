@@ -163,7 +163,8 @@ function LoginScreen(props) {
           targetStats: res.targetStats ? {
             ...res.targetStats,
             monthlyTarget: finalM,
-            quarterlyTarget: finalQ
+            quarterlyTarget: finalQ,
+            targetDiscountPercent: 0
           } : null
         };
         localStorage.setItem("yashDealerSession", JSON.stringify(dealerData));
@@ -399,7 +400,7 @@ function MainApp() {
           stats.quarterlyPercent = qTarget > 0 ? Math.min(200, Math.round((genuine.quarterlyAchieved / qTarget) * 100)) : 0;
           stats.monthlyUnlocked = mTarget > 0 && genuine.monthlyAchieved >= mTarget;
           stats.quarterlyUnlocked = qTarget > 0 && genuine.quarterlyAchieved >= qTarget;
-          stats.targetDiscountPercent = (stats.monthlyUnlocked ? 2 : 0) + (stats.quarterlyUnlocked ? 2 : 0);
+          stats.targetDiscountPercent = 0;
           stats.remainingForMonthly = Math.max(0, mTarget - genuine.monthlyAchieved);
           stats.remainingForQuarterly = Math.max(0, qTarget - genuine.quarterlyAchieved);
         }

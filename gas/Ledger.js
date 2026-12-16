@@ -653,7 +653,7 @@ function getDealerTargetStats(phone) {
 
     var monthlyUnlocked = mTarget > 0 && monthlyAchieved >= mTarget;
     var quarterlyUnlocked = qTarget > 0 && quarterlyAchieved >= qTarget;
-    var targetDiscountPercent = (monthlyUnlocked ? 2 : 0) + (quarterlyUnlocked ? 2 : 0);
+    var targetDiscountPercent = 0;
 
     return {
       success: true,
