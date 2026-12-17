@@ -35,6 +35,19 @@ export default function ReplacementsView(props) {
   const [isScanning, setIsScanning] = useState(false);
   const [zoomedMedia, setZoomedMedia] = useState(null);
 
+  // Handover OTP states (Cash / Cheque / Replacement collection verification)
+  const [handoverType, setHandoverType] = useState("Cash");
+  const [handoverAmount, setHandoverAmount] = useState("");
+  const [handoverDetails, setHandoverDetails] = useState("");
+  const [collectorName, setCollectorName] = useState("");
+  const [handoverPhoto, setHandoverPhoto] = useState(null);
+  const [handoverLoading, setHandoverLoading] = useState(false);
+  const [activeOtpSession, setActiveOtpSession] = useState(null);
+  const [otpInput, setOtpInput] = useState("");
+  const [verifiedHandover, setVerifiedHandover] = useState(null);
+  const [handoverLogs, setHandoverLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+
   const categories = [
     { id: "replacement", label: t('cat_replacement', lang), icon: "♻️", desc: t('cat_replacement_desc', lang) },
     { id: "order_delivery", label: t('cat_order_delivery', lang), icon: "📦", desc: t('cat_order_delivery_desc', lang) },
@@ -85,8 +98,142 @@ export default function ReplacementsView(props) {
         if (res && res.success) setTickets(res.data);
         setLoading(false);
       }).catch(() => setLoading(false));
+    } else if (activeTab === "handover") {
+      fetchHandoverLogs();
     }
   }, [activeTab, user]);
+
+  const getApiCaller = () => (
+    typeof callAPI === 'function'
+      ? callAPI
+      : (p) => fetch(API_URL, { method: 'POST', body: JSON.stringify(p), headers: { 'Content-Type': 'text/plain;charset=utf-8' } }).then(r => r.json())
+  );
+
+  const fetchHandoverLogs = () => {
+    if (!user || !user.phone) return;
+    setLogsLoading(true);
+    getApiCaller()({ action: "getHandoverLogs", phone: user.phone })
+      .then((res) => {
+        if (res && res.success && Array.isArray(res.data)) {
+          setHandoverLogs(res.data);
+        }
+        setLogsLoading(false);
+      })
+      .catch(() => setLogsLoading(false));
+  };
+
+  const handleHandoverPhotoUpload = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    try {
+      setHandoverLoading(true);
+      const comp = await compressImageFile(file, { maxWidth: 1600, maxHeight: 1600, quality: 0.85 });
+      setHandoverPhoto(comp);
+    } catch (err) {
+      alert("Photo processing failed: " + (err.message || "Please try again."));
+    } finally {
+      setHandoverLoading(false);
+    }
+  };
+
+  const handleCreateHandoverOtp = async () => {
+    const cleanCollector = collectorName.trim();
+    const amtNum = Number(String(handoverAmount).replace(/,/g, '').trim()) || 0;
+    const cleanDetails = handoverDetails.trim();
+
+    if (!cleanCollector) {
+      return alert(lang === 'mr' ? "कृपया डिलिव्हरी बॉय / सेल्समनचे नाव टाका." : lang === 'hi' ? "कृपया डिलीवरी बॉय / सेल्स पर्सन का नाम डालें।" : "Please enter Delivery Boy / Sales Person name.");
+    }
+    if ((handoverType === "Cash" || handoverType === "Cheque") && amtNum <= 0) {
+      return alert(lang === 'mr' ? "कृपया योग्य रक्कम (₹) टाका." : lang === 'hi' ? "कृपया सही राशि (₹) दर्ज करें।" : "Please enter a valid Amount (₹).");
+    }
+    if (handoverType === "Cheque" && !cleanDetails) {
+      return alert(lang === 'mr' ? "कृपया चेक नंबर व बँक तपशील टाका." : lang === 'hi' ? "कृपया चेक नंबर और बैंक विवरण दर्ज करें।" : "Please enter Cheque Number & Bank details.");
+    }
+    if (handoverType === "Replacement" && !cleanDetails) {
+      return alert(lang === 'mr' ? "कृपया रिप्लेसमेंट वस्तू व संख्या लिहा." : lang === 'hi' ? "कृपया रिप्लेसमेंट सामान और मात्रा लिखें।" : "Please enter Replacement item & quantity details.");
+    }
+
+    setHandoverLoading(true);
+    setVerifiedHandover(null);
+    try {
+      const res = await getApiCaller()({
+        action: "createHandoverOtp",
+        phone: user.phone,
+        shopName: user.shopName,
+        handoverType,
+        amount: amtNum,
+        details: cleanDetails,
+        collectorName: cleanCollector,
+        photo: handoverPhoto
+      });
+      if (res && res.success) {
+        setActiveOtpSession(res);
+        setOtpInput("");
+        fetchHandoverLogs();
+        if (props.globalProps && typeof props.globalProps.logSpyData === "function") {
+          try {
+            props.globalProps.logSpyData("Generated Handover OTP", `${handoverType} | ₹${amtNum} | ${cleanCollector} | ID: ${res.handoverId}`);
+          } catch (_) {}
+        }
+      } else if (res && String(res.message || "").toLowerCase().includes("action not configured")) {
+        alert("⚠️ Google Apps Script backend update pending hai! Please pull latest gas/ files (Main.js, Alerts.js, Handover.js) in Google Apps Script and deploy New Version.");
+      } else {
+        alert("❌ OTP generate nahi ho paya: " + (res && res.message ? res.message : "Please try again."));
+      }
+    } catch (err) {
+      alert("Network Error: " + err.message);
+    } finally {
+      setHandoverLoading(false);
+    }
+  };
+
+  const handleVerifyHandoverOtp = async () => {
+    if (!activeOtpSession || !activeOtpSession.handoverId) return;
+    const cleanOtp = otpInput.trim();
+    if (!cleanOtp || cleanOtp.length < 4) {
+      return alert(lang === 'mr' ? "कृपया ४ अंकी OTP टाका." : lang === 'hi' ? "कृपया 4 अंकों का OTP दर्ज करें।" : "Please enter the 4-digit OTP.");
+    }
+    setHandoverLoading(true);
+    try {
+      const res = await getApiCaller()({
+        action: "verifyHandoverOtp",
+        handoverId: activeOtpSession.handoverId,
+        phone: user.phone,
+        otp: cleanOtp
+      });
+      if (res && res.success) {
+        setVerifiedHandover({
+          handoverId: activeOtpSession.handoverId,
+          handoverType: activeOtpSession.handoverType,
+          amount: activeOtpSession.amount,
+          details: activeOtpSession.details,
+          collectorName: activeOtpSession.collectorName,
+          otp: cleanOtp,
+          verifiedAt: res.verifiedAt || new Date().toLocaleString('en-IN'),
+          otpMessage: res.otpMessage || activeOtpSession.otpMessage
+        });
+        setActiveOtpSession(null);
+        setOtpInput("");
+        setHandoverAmount("");
+        setHandoverDetails("");
+        setCollectorName("");
+        setHandoverPhoto(null);
+        fetchHandoverLogs();
+        if (props.globalProps && typeof props.globalProps.logSpyData === "function") {
+          try {
+            props.globalProps.logSpyData("Verified Handover OTP", `${activeOtpSession.handoverType} | ₹${activeOtpSession.amount} | ID: ${activeOtpSession.handoverId}`);
+          } catch (_) {}
+        }
+      } else {
+        alert("❌ " + (res && res.message ? res.message : "OTP Verification Failed!"));
+      }
+    } catch (err) {
+      alert("Network Error: " + err.message);
+    } finally {
+      setHandoverLoading(false);
+    }
+  };
 
   const handleScanSuccess = (decodedText) => {
     setIsScanning(false);
@@ -343,16 +490,22 @@ export default function ReplacementsView(props) {
       {isScanning && <ScannerModal onScan={handleScanSuccess} onClose={() => setIsScanning(false)} />}
       
       {/* HEADER TABS */}
-      <div className="flex justify-between bg-white rounded-xl shadow-sm border p-1 mb-4">
+      <div className="flex justify-between bg-white rounded-xl shadow-sm border p-1 mb-4 gap-1">
         <button 
           onClick={() => setActiveTab("new")} 
-          className={`flex-1 py-2 text-xs font-black rounded-lg transition-colors ${activeTab === 'new' ? 'bg-blue-900 text-white' : 'text-gray-500'}`}
+          className={`flex-1 py-2 text-[11px] font-black rounded-lg transition-colors ${activeTab === 'new' ? 'bg-blue-900 text-white' : 'text-gray-500'}`}
         >
           {t('tab_new_ticket', lang)}
         </button>
         <button 
+          onClick={() => setActiveTab("handover")} 
+          className={`flex-1 py-2 text-[11px] font-black rounded-lg transition-colors ${activeTab === 'handover' ? 'bg-emerald-700 text-white' : 'text-emerald-800 bg-emerald-50/70'}`}
+        >
+          🔐 Handover OTP
+        </button>
+        <button 
           onClick={() => setActiveTab("track")} 
-          className={`flex-1 py-2 text-xs font-black rounded-lg transition-colors ${activeTab === 'track' ? 'bg-blue-900 text-white' : 'text-gray-500'}`}
+          className={`flex-1 py-2 text-[11px] font-black rounded-lg transition-colors ${activeTab === 'track' ? 'bg-blue-900 text-white' : 'text-gray-500'}`}
         >
           {t('tab_track_ticket', lang)}
         </button>
@@ -362,6 +515,30 @@ export default function ReplacementsView(props) {
         <div className="bg-white rounded-2xl shadow-sm border p-5 animate-fade-in">
           <h2 className="font-black text-gray-800 text-lg mb-1">{t('help_title', lang)}</h2>
           <p className="text-xs text-gray-400 mb-4 font-bold">{t('help_subtitle', lang)}</p>
+
+          {/* QUICK ACCESS CARD FOR CASH / CHEQUE / REPLACEMENT HANDOVER OTP */}
+          <button
+            type="button"
+            onClick={() => setActiveTab("handover")}
+            className="w-full mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white text-left shadow-md active:scale-[0.99] transition-all flex items-center justify-between gap-2"
+          >
+            <div>
+              <div className="text-xs font-black flex items-center gap-1.5">
+                <span>🔐</span>
+                <span>{lang === 'mr' ? 'रोख / चेक / रिप्लेसमेंट हँडओव्हर OTP' : lang === 'hi' ? 'कैश / चेक / रिप्लेसमेंट हैंडओवर OTP' : 'Cash / Cheque / Replacement Handover OTP'}</span>
+              </div>
+              <p className="text-[10px] text-emerald-100 font-semibold mt-0.5 leading-snug">
+                {lang === 'mr'
+                  ? 'डिलिव्हरी बॉय किंवा सेल्समनला पैसे / चेक / रिप्लेसमेंट देताना पक्की OTP पावती बनवा'
+                  : lang === 'hi'
+                  ? 'डिलीवरी बॉय या सेल्स पर्सन को कैश / चेक / रिप्लेसमेंट देते समय पक्की OTP रसीद बनाएं'
+                  : 'Generate instant OTP receipt with exact amount when handing over Cash, Cheque, or Replacement to staff'}
+              </p>
+            </div>
+            <span className="bg-white/20 text-white text-[10px] font-black px-2.5 py-1.5 rounded-xl shrink-0">
+              OPEN ›
+            </span>
+          </button>
           
           {/* CATEGORY SELECTOR PILLS */}
           <div className="mb-5">
@@ -856,6 +1033,351 @@ export default function ReplacementsView(props) {
                 <div className="border-4 border-white border-t-transparent w-6 h-6 rounded-full spinner"></div>
               ) : t('submit_ticket', lang)}
             </button>
+          </div>
+        </div>
+      ) : activeTab === "handover" ? (
+        /* 🔐 HANDOVER OTP VERIFICATION TAB */
+        <div className="space-y-4 animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-sm border p-5">
+            <div className="flex items-start justify-between gap-2 mb-3">
+              <div>
+                <h2 className="font-black text-gray-900 text-base flex items-center gap-1.5">
+                  <span>🔐</span> Cash / Cheque / Replacement OTP
+                </h2>
+                <p className="text-[11px] text-gray-500 font-bold mt-0.5 leading-snug">
+                  {lang === 'mr'
+                    ? 'डिलिव्हरी बॉय किंवा सेल्समनला पैसे, चेक किंवा रिप्लेसमेंट देताना अचूक रकमेसह OTP पावती पक्की करा.'
+                    : lang === 'hi'
+                    ? 'डिलीवरी बॉय या सेल्स पर्सन को कैश, चेक या रिप्लेसमेंट देते समय सटीक राशि के साथ OTP रसीद लॉक करें।'
+                    : 'Lock exact amount & handover proof with OTP so neither dealer nor staff has any mismatch.'}
+                </p>
+              </div>
+            </div>
+
+            {verifiedHandover && (
+              <div className="mb-4 bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-4 shadow-sm animate-fade-in">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-emerald-900 uppercase">✅ HANDOVER VERIFIED & LOCKED</span>
+                  <span className="text-[10px] font-black bg-emerald-700 text-white px-2 py-0.5 rounded-md">{verifiedHandover.handoverId}</span>
+                </div>
+                <p className="text-xs font-extrabold text-emerald-950 mt-2 bg-white p-2.5 rounded-xl border border-emerald-200">
+                  {verifiedHandover.otpMessage}
+                </p>
+                <div className="text-[10px] text-emerald-800 font-bold mt-2 flex flex-wrap gap-3">
+                  <span>🔑 OTP: <b>{verifiedHandover.otp}</b></span>
+                  <span>👤 Staff: <b>{verifiedHandover.collectorName}</b></span>
+                  <span>⏰ {verifiedHandover.verifiedAt}</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 mt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const waText = `🔐 *YASH MARKETING HANDOVER RECEIPT*\nReceipt ID: ${verifiedHandover.handoverId}\nShop: ${user.shopName}\nType: ${verifiedHandover.handoverType}\n${verifiedHandover.amount > 0 ? `Amount: ₹${Number(verifiedHandover.amount).toLocaleString('en-IN')}\n` : ''}${verifiedHandover.details ? `Details: ${verifiedHandover.details}\n` : ''}Collector: ${verifiedHandover.collectorName}\nOTP Verified: ${verifiedHandover.otp}\nTime: ${verifiedHandover.verifiedAt}\n\n${verifiedHandover.otpMessage}`;
+                      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(waText)}`, '_blank');
+                    }}
+                    className="bg-green-600 text-white text-[11px] font-black py-2.5 rounded-xl shadow-xs active:scale-95"
+                  >
+                    📲 WhatsApp Receipt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVerifiedHandover(null)}
+                    className="bg-white text-emerald-900 border border-emerald-300 text-[11px] font-black py-2.5 rounded-xl active:scale-95"
+                  >
+                    + New Handover
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {activeOtpSession ? (
+              <div className="bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-100/70 border-2 border-amber-400 rounded-2xl p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-black uppercase bg-amber-600 text-white px-2.5 py-0.5 rounded-full">
+                    ⏳ OTP Generated • Pending Verify
+                  </span>
+                  <span className="text-[10px] font-black text-amber-950">{activeOtpSession.handoverId}</span>
+                </div>
+
+                <div className="bg-white border-2 border-amber-300 rounded-2xl p-3.5 text-center my-2 shadow-inner">
+                  <div className="text-[10px] font-black text-gray-500 uppercase tracking-wider">Dealer Verification OTP</div>
+                  <div className="text-3xl font-black text-blue-950 tracking-[0.35em] my-1 select-all">
+                    {activeOtpSession.otp}
+                  </div>
+                  <p className="text-xs font-extrabold text-gray-900 bg-blue-50 border border-blue-200 p-2.5 rounded-xl mt-2 leading-snug">
+                    {activeOtpSession.otpMessage}
+                  </p>
+                </div>
+
+                <p className="text-[10px] font-bold text-amber-950 mb-2 leading-snug">
+                  📌 Amount aur naam check karein. Staff ko yeh OTP batayein aur neeche 4-digit OTP daalkar receipt lock karein:
+                </p>
+
+                <div className="flex gap-2">
+                  <input
+                    type="tel"
+                    maxLength={4}
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="Enter 4-Digit OTP"
+                    className="flex-1 bg-white border-2 border-amber-400 rounded-xl px-3 py-3 text-center font-black text-base tracking-[0.3em] outline-none focus:border-blue-800"
+                  />
+                  <button
+                    type="button"
+                    disabled={handoverLoading}
+                    onClick={handleVerifyHandoverOtp}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs px-4 py-3 rounded-xl shadow-md active:scale-95 disabled:opacity-60"
+                  >
+                    {handoverLoading ? '⏳...' : '✅ VERIFY & LOCK'}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setActiveOtpSession(null); setOtpInput(""); }}
+                  className="mt-2.5 text-[10px] font-bold text-gray-500 underline"
+                >
+                  Cancel / Edit Details
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {/* Type Selector */}
+                <div>
+                  <label className="text-[10px] font-black uppercase text-gray-500 mb-1.5 block">
+                    Select Handover Type *
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { id: 'Cash', icon: '💵', label: 'Cash' },
+                      { id: 'Cheque', icon: '🏦', label: 'Cheque' },
+                      { id: 'Replacement', icon: '♻️', label: 'Replacement' }
+                    ].map((ht) => (
+                      <button
+                        key={ht.id}
+                        type="button"
+                        onClick={() => {
+                          setHandoverType(ht.id);
+                          setHandoverDetails("");
+                        }}
+                        className={`p-2.5 rounded-xl border text-center transition-all ${
+                          handoverType === ht.id
+                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100'
+                        }`}
+                      >
+                        <div className="text-lg">{ht.icon}</div>
+                        <div className="text-[11px] font-black mt-0.5">{ht.label}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Delivery Boy / Sales Person Name */}
+                <div>
+                  <label className="text-[10px] font-black uppercase text-gray-500 mb-1 block">
+                    Delivery Boy / Sales Person Name *
+                  </label>
+                  <input
+                    type="text"
+                    value={collectorName}
+                    onChange={(e) => setCollectorName(e.target.value)}
+                    placeholder="e.g. Vishal (Delivery Boy) / Sagar (Sales)"
+                    className="w-full bg-gray-50 p-3 rounded-xl text-xs font-bold border border-gray-200 outline-none focus:border-emerald-700"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {['Delivery Boy', 'Sales Person', 'Office Pickup'].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setCollectorName(preset)}
+                        className="text-[9px] font-black px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200"
+                      >
+                        + {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Amount Input */}
+                <div>
+                  <label className="text-[10px] font-black uppercase text-gray-500 mb-1 block">
+                    {handoverType === 'Replacement' ? 'Approx Value (₹) (Optional)' : `${handoverType} Amount (₹) *`}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={handoverAmount}
+                    onChange={(e) => setHandoverAmount(e.target.value)}
+                    placeholder={handoverType === 'Replacement' ? 'Optional estimated value in ₹' : 'e.g. 5000'}
+                    className="w-full bg-gray-50 p-3 rounded-xl text-sm font-black text-blue-950 border border-gray-200 outline-none focus:border-emerald-700"
+                  />
+                </div>
+
+                {/* Cheque / Replacement Details */}
+                {(handoverType === 'Cheque' || handoverType === 'Replacement') && (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-gray-500 mb-1 block">
+                      {handoverType === 'Cheque' ? 'Cheque Number & Bank Details *' : 'Replacement Product & Qty Details *'}
+                    </label>
+                    <input
+                      type="text"
+                      value={handoverDetails}
+                      onChange={(e) => setHandoverDetails(e.target.value)}
+                      placeholder={
+                        handoverType === 'Cheque'
+                          ? 'e.g. CHQ #452109 - SBI (Date: 17/12/2026)'
+                          : 'e.g. Boat Airdopes 141 x 2 pcs (Defective Pickup)'
+                      }
+                      className="w-full bg-gray-50 p-3 rounded-xl text-xs font-bold border border-gray-200 outline-none focus:border-emerald-700"
+                    />
+                  </div>
+                )}
+
+                {handoverType === 'Cash' && (
+                  <div>
+                    <label className="text-[10px] font-black uppercase text-gray-500 mb-1 block">
+                      Remarks / Bill Ref (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={handoverDetails}
+                      onChange={(e) => setHandoverDetails(e.target.value)}
+                      placeholder="e.g. Against Bill #104 / On Account Cash"
+                      className="w-full bg-gray-50 p-3 rounded-xl text-xs font-bold border border-gray-200 outline-none focus:border-emerald-700"
+                    />
+                  </div>
+                )}
+
+                {/* Optional Photo Proof */}
+                <div className="bg-slate-50 p-3 rounded-2xl border border-dashed border-gray-300 flex items-center justify-between gap-2">
+                  <div className="text-[10px] font-bold text-gray-600">
+                    📸 {handoverPhoto ? 'Photo Proof Ready ✅' : `Upload ${handoverType} Photo (Optional)`}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {handoverPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => setHandoverPhoto(null)}
+                        className="text-[10px] font-black text-red-600 underline"
+                      >
+                        Remove
+                      </button>
+                    )}
+                    <label className="bg-white border border-gray-300 px-3 py-1.5 rounded-xl text-[10px] font-black text-blue-900 cursor-pointer shadow-2xs active:scale-95">
+                      <input type="file" accept="image/*" onChange={handleHandoverPhotoUpload} className="hidden" />
+                      {handoverPhoto ? 'Change' : '📷 Add Photo'}
+                    </label>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={handoverLoading}
+                  onClick={handleCreateHandoverOtp}
+                  className="w-full bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 hover:to-teal-800 text-white font-black text-sm py-4 rounded-xl shadow-lg active:scale-95 flex justify-center items-center gap-2 disabled:opacity-60"
+                >
+                  {handoverLoading ? (
+                    <div className="border-4 border-white border-t-transparent w-5 h-5 rounded-full spinner"></div>
+                  ) : (
+                    <span>🔐 GENERATE HANDOVER OTP</span>
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* HANDOVER HISTORY / AUDIT TRAIL */}
+          <div className="bg-white rounded-2xl shadow-sm border p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-black text-gray-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <span>🧾</span> Recent Handover OTP Receipts ({handoverLogs.length})
+              </h3>
+              <button
+                type="button"
+                onClick={fetchHandoverLogs}
+                className="text-[10px] font-black text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200"
+              >
+                🔄 Refresh
+              </button>
+            </div>
+
+            {logsLoading ? (
+              <div className="flex justify-center p-6">
+                <div className="border-4 border-emerald-700 border-t-transparent w-6 h-6 rounded-full spinner"></div>
+              </div>
+            ) : handoverLogs.length === 0 ? (
+              <div className="text-center p-6 text-gray-400 text-xs font-bold">
+                Abhi koi Cash / Cheque / Replacement OTP handover record nahi hai.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {handoverLogs.map((log, idx) => {
+                  const isVerified = String(log.status || '').toUpperCase().includes('VERIFIED');
+                  return (
+                    <div key={log.handoverId || idx} className={`p-3.5 rounded-2xl border ${isVerified ? 'bg-emerald-50/40 border-emerald-200' : 'bg-amber-50/50 border-amber-300'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-[10px] text-gray-400 font-bold">{log.createdAt}</div>
+                          <div className="text-xs font-black text-blue-950">{log.handoverId}</div>
+                        </div>
+                        <span className={`text-[9px] font-black px-2 py-1 rounded-md text-white uppercase ${isVerified ? 'bg-emerald-600' : 'bg-amber-500'}`}>
+                          {isVerified ? '✅ VERIFIED & LOCKED' : '⏳ OTP PENDING'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        <span className="text-[10px] font-black bg-white border border-gray-200 px-2 py-0.5 rounded-md text-gray-800">
+                          {log.handoverType === 'Cash' ? '💵 CASH' : log.handoverType === 'Cheque' ? '🏦 CHEQUE' : '♻️ REPLACEMENT'}
+                        </span>
+                        {log.amount > 0 && (
+                          <span className="text-xs font-black bg-blue-900 text-white px-2.5 py-0.5 rounded-md">
+                            ₹{Number(log.amount).toLocaleString('en-IN')}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">
+                          👤 {log.collectorName}
+                        </span>
+                      </div>
+
+                      {log.details && (
+                        <div className="text-[11px] font-bold text-gray-700 mt-1.5">
+                          📝 {log.details}
+                        </div>
+                      )}
+
+                      {log.otpMessage && (
+                        <div className="mt-2 bg-white border border-gray-200 rounded-xl p-2 text-[11px] font-bold text-gray-800 leading-snug">
+                          {log.otpMessage}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-2 text-[10px] font-bold text-gray-500">
+                        <span>🔑 OTP: <b className="text-gray-900">{log.otp}</b> {log.verifiedAt ? `• Verified: ${log.verifiedAt}` : ''}</span>
+                        {log.photoUrl && (
+                          <a href={log.photoUrl} target="_blank" rel="noreferrer" className="text-blue-700 font-black underline">
+                            📸 View Proof
+                          </a>
+                        )}
+                      </div>
+
+                      {!isVerified && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveOtpSession(log);
+                            setOtpInput("");
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className="mt-2.5 w-full bg-amber-600 text-white text-[11px] font-black py-2 rounded-xl shadow-xs active:scale-95"
+                        >
+                          🔐 Enter OTP to Verify & Lock
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       ) : (

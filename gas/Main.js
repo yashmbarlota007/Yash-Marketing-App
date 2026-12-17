@@ -120,6 +120,9 @@ function doPost(e) {
     else if (action === "getWarrantyRules") return ContentService.createTextOutput(JSON.stringify(getWarrantyRules())).setMimeType(ContentService.MimeType.JSON);
     else if (action === "raiseReplacement") return ContentService.createTextOutput(JSON.stringify(raiseReplacement(payload))).setMimeType(ContentService.MimeType.JSON);
     else if (action === "getReplacements") return ContentService.createTextOutput(JSON.stringify(getReplacements(payload.phone))).setMimeType(ContentService.MimeType.JSON);
+    else if (action === "createHandoverOtp") return ContentService.createTextOutput(JSON.stringify(createHandoverOtp(payload))).setMimeType(ContentService.MimeType.JSON);
+    else if (action === "verifyHandoverOtp") return ContentService.createTextOutput(JSON.stringify(verifyHandoverOtp(payload))).setMimeType(ContentService.MimeType.JSON);
+    else if (action === "getHandoverLogs") return ContentService.createTextOutput(JSON.stringify(getHandoverLogs(payload.phone))).setMimeType(ContentService.MimeType.JSON);
     else if (action === "logEvent") {
       try {
         var logSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Activity Logs");

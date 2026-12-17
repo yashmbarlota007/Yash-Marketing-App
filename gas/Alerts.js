@@ -37,6 +37,45 @@ function sendPushNotificationToOneSignal(title, message) {
   }
 }
 
+function sendDealerTargetedPushNotification(dealerPhone, title, message) {
+  var appId = "73a96bf6-8439-4452-b6ae-53d97d28c89f";
+  var apiKey = PropertiesService.getScriptProperties().getProperty("ONESIGNAL_REST_API_KEY");
+  var cleanPhone = dealerPhone ? dealerPhone.toString().replace(/\D/g, '').slice(-10) : "";
+  if (!apiKey || !cleanPhone) {
+    Logger.log("Dealer targeted OneSignal push skipped: missing API key or phone.");
+    return false;
+  }
+
+  var payload = {
+    "app_id": appId,
+    "include_aliases": { "external_id": [cleanPhone] },
+    "target_channel": "push",
+    "headings": {"en": title},
+    "contents": {"en": message}
+  };
+
+  try {
+    var response = UrlFetchApp.fetch("https://onesignal.com/api/v1/notifications", {
+      "method": "post",
+      "contentType": "application/json",
+      "headers": {
+        "Authorization": "Basic " + apiKey
+      },
+      "payload": JSON.stringify(payload),
+      "muteHttpExceptions": true
+    });
+    var responseCode = response.getResponseCode();
+    var responseText = response.getContentText();
+    Logger.log("Targeted OneSignal push response " + responseCode + ": " + responseText);
+    var responseData = JSON.parse(responseText || "{}");
+    var hasErrors = responseData.errors && (!Array.isArray(responseData.errors) || responseData.errors.length > 0);
+    return responseCode >= 200 && responseCode < 300 && !!responseData.id && !hasErrors;
+  } catch (err) {
+    Logger.log("Targeted push failed: " + err.toString());
+    return false;
+  }
+}
+
 function sendTelegramAlert(msg, imageBlob) {
   sendTelegramAlertToConfiguredBot_(msg, imageBlob, "SALES_TELEGRAM_BOT_TOKEN", "SALES_TELEGRAM_CHAT_ID");
 }
