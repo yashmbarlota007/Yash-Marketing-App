@@ -296,7 +296,7 @@ function MainApp() {
     }
   });
   const [deepLinkTarget, setDeepLinkTarget] = useState(() => parseDeepLinkFromUrl());
-  const [view, setView] = useState(() => (parseDeepLinkFromUrl() ? "catalog" : "offers"));
+  const [view, setView] = useState("catalog");
   const [products, setProducts] = useState(() => {
     try {
       const cached = localStorage.getItem("yashDealerProducts");
@@ -510,7 +510,7 @@ function MainApp() {
   }, []);
 
   useEffect(() => {
-    window.history.replaceState({ page: parseDeepLinkFromUrl() ? 'catalog' : 'offers' }, '');
+    window.history.replaceState({ page: 'catalog' }, '');
     const handlePopState = (e) => {
       if (e.state && e.state.page) {
         setView(e.state.page);
@@ -872,7 +872,7 @@ function MainApp() {
   if (!user) {
     return (
       <ErrorBoundary componentName="LoginScreen" lang={lang}>
-        <LoginScreen onLogin={(data) => { setUser(data); setView(deepLinkTarget ? "catalog" : "offers"); }} deepLinkTarget={deepLinkTarget} callAPI={callAPI} loading={loading} setLoading={setLoading} lang={lang} setLang={handleSetLang} />
+        <LoginScreen onLogin={(data) => { setUser(data); setView("catalog"); }} deepLinkTarget={deepLinkTarget} callAPI={callAPI} loading={loading} setLoading={setLoading} lang={lang} setLang={handleSetLang} />
       </ErrorBoundary>
     );
   }
