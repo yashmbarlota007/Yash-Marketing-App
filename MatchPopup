@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 13px; margin: 12px; color: #202124; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #dadce0; padding: 8px; text-align: left; }
+    th { background: #f1f3f4; position: sticky; top: 0; }
+    .badge { padding: 2px 6px; border-radius: 4px; font-weight: bold; font-size: 11px; }
+    .high { background: #e6f4ea; color: #137333; }
+    .low { background: #fce8e6; color: #c5221f; }
+    .actions { display: flex; gap: 6px; }
+    .btn-footer { margin-top: 14px; display: flex; justify-content: flex-end; gap: 10px; }
+    button.primary { background: #1a73e8; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    button.primary:disabled { background: #9aa0a6; }
+  </style>
+</head>
+<body>
+  <div><b>New Tally Products vs. Existing Products:</b> Approve karne par old model ka naam update hoga (baaki details safe rahengi).</div>
+  <table>
+    <thead>
+      <tr>
+        <th>New Name (Tally)</th>
+        <th>Suggested Old Name (Products)</th>
+        <th>Match</th>
+        <th>Decision</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <div class="btn-footer">
+    <button onclick="google.script.host.close()">Cancel</button>
+    <button id="saveBtn" class="primary" onclick="submitDecisions()">Apply Changes</button>
+  </div>
+
+  <script>
+    const items = <?!= items ?>;
+    const tbody = document.getElementById('tableBody');
+
+    items.forEach((item, idx) => {
+      const tr = document.createElement('tr');
+      const hasMatch = item.oldRow > 1;
+      const defaultAction = item.score >= 70 ? 'approve' : 'skip';
+
+      tr.innerHTML = `
+        <td>${item.newName}</td>
+        <td>${item.oldName}</td>
+        <td><span class="badge ${item.score >= 70 ? 'high' : 'low'}">${item.score}%</span></td>
+        <td class="actions">
+          <label><input type="radio" name="dec_${idx}" value="approve" ${!hasMatch ? 'disabled' : ''} ${defaultAction === 'approve' ? 'checked' : ''}> Approve</label>
+          <label><input type="radio" name="dec_${idx}" value="reject"> New</label>
+          <label><input type="radio" name="dec_${idx}" value="skip" ${defaultAction === 'skip' ? 'checked' : ''}> Skip</label>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    function submitDecisions() {
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.innerText = 'Applying...';
+
+      const decisions = items.map((item, idx) => {
+        const selected = document.querySelector(`input[name="dec_${idx}"]:checked`).value;
+        return { newName: item.newName, oldRow: item.oldRow, action: selected };
+      });
+
+      google.script.run
+        .withSuccessHandler(msg => {
+          alert(msg);
+          google.script.host.close();
+        })
+        .applyMatchDecisions(decisions);
+    }
+  </script>
+</body>
+</html>
