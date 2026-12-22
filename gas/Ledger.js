@@ -323,13 +323,16 @@ function getLedger(phone, optionalShopName) {
     var dealersSheet = ss.getSheetByName("Dealers") || ss.getSheetByName("dealers") || ss.getSheetByName("DEALERS");
     var ledgerSheet = ss.getSheetByName("Ledger") || ss.getSheetByName("ledger") || ss.getSheetByName("LEDGER");
     
-    // Fallback: If Ledger not in active spreadsheet, check connected main backend
-    if (!ledgerSheet) {
+    // Fallback: If Ledger not in active spreadsheet (or has no rows), check connected main backend
+    if (!ledgerSheet || ledgerSheet.getLastRow() <= 1) {
       var mainBackendSpreadsheetId = "1nFxdcul3UiAgOoEaF2y-ejqSaMhFwDDGTnbp8BMvmvI";
       try {
         var mbSs = SpreadsheetApp.openById(mainBackendSpreadsheetId);
         if (mbSs) {
-          ledgerSheet = mbSs.getSheetByName("Ledger") || mbSs.getSheetByName("ledger") || mbSs.getSheetByName("LEDGER");
+          var mbLedger = mbSs.getSheetByName("Ledger") || mbSs.getSheetByName("ledger") || mbSs.getSheetByName("LEDGER");
+          if (mbLedger && mbLedger.getLastRow() > 1) {
+            ledgerSheet = mbLedger;
+          }
           if (!dealersSheet) dealersSheet = mbSs.getSheetByName("Dealers") || mbSs.getSheetByName("dealers");
         }
       } catch(mbErr) {}
@@ -361,6 +364,7 @@ function getLedger(phone, optionalShopName) {
     }
     
     var isTargetSection = false;
+    var matchedSectionCount = 0;
     var ledgerData = ledgerSheet.getDataRange().getValues();
     var dealerTransactions = [];
     var lastSeenDate = ""; 
@@ -387,6 +391,7 @@ function getLedger(phone, optionalShopName) {
       if (hasAnyLedgerMarker) {
         if (isHeaderRow) {
           isTargetSection = true;
+          matchedSectionCount++;
           lastSeenDate = ""; 
           drIdx = 6; crIdx = 7; vchTypeIdx = 4; vchNoIdx = 5; partIdx = 2;
         } else {
@@ -460,6 +465,9 @@ function getLedger(phone, optionalShopName) {
     }
     
     if (dealerTransactions.length === 0) {
+      if (matchedSectionCount === 0) {
+        return { success: false, message: "Ledger sheet me '" + targetShopName + "' naam ka ledger section nahi mila." };
+      }
       return { success: false, message: "Ledger found but no transactions are recorded yet." };
     }
     return { success: true, data: dealerTransactions };
