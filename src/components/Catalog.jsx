@@ -572,20 +572,6 @@ export function Catalog(props) {
       })
       .catch(() => {});
     }
-
-    // Fetch Discounts
-    fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: "getDiscounts" }),
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-    })
-    .then((r) => r.json())
-    .then((res) => { 
-      if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setDiscounts(res.data); 
-      }
-    })
-    .catch(() => {});
   }, []);
 
   // ==========================================
@@ -1399,14 +1385,6 @@ export function Catalog(props) {
   return (
     <div className="max-w-md mx-auto relative flex flex-col">
       <div className="sticky z-30 bg-white shadow-md border-b" style={{ top: '58px' }}>
-        {cartItems.length > 0 && !globalProps.customerMode && (
-          <React.Fragment>
-            {discounts && discounts.length > 0 && (
-          <ProgressBar totalAmount={totalAmount} discounts={discounts} lang={lang} />
-        )}
-            {/* 🟢 THE ENTIRE SCHEMES TRACKER GRID HAS BEEN REMOVED FROM HERE AS PER YOUR INSTRUCTION */}
-          </React.Fragment>
-        )}
         <div className="p-3 bg-white flex items-center gap-2 border-b">
           <div className="relative flex-1">
             <input 

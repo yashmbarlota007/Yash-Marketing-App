@@ -87,15 +87,6 @@ export default function OffersView(props) {
     .then((r) => r.json())
     .then((res) => { if (res && res.success) setSchemes(normalizeSchemes(res.data)); })
     .catch(() => {});
-
-    fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: "getDiscounts" }),
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-    })
-    .then((r) => r.json())
-    .then((res) => { if (res && res.success && Array.isArray(res.data) && res.data.length > 0) setDiscounts(res.data); })
-    .catch(() => {});
   }, []);
 
   const cartItems = Object.values(cart);
@@ -588,33 +579,6 @@ export default function OffersView(props) {
           );
         })}
       </div>
-
-      {/* 📊 VOLUME DISCOUNT SLABS */}
-      {discounts && discounts.length > 0 && (
-        <div className="bg-white p-4 rounded-3xl shadow-sm border border-gray-200">
-          <h3 className="font-black text-gray-900 text-sm mb-1 uppercase tracking-wider flex items-center gap-1.5">
-            <span>📊</span> {lang === "mr" ? "मोठ्या खरेदीवर विशेष सूट" : lang === "hi" ? "बड़ी खरीदारी पर विशेष छूट" : "Volume Discount Slabs"}
-          </h3>
-          <p className="text-[10px] text-gray-500 font-bold mb-3">
-            Pure bill amount par seedha extra discount payein!
-          </p>
-          <div className="grid grid-cols-2 gap-2.5">
-            {discounts.map((d, i) => (
-              <div key={i} className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/90 text-center">
-                <div className="text-[9px] text-gray-500 font-black uppercase">
-                  {lang === "mr" ? "किमान ऑर्डर रक्कम" : lang === "hi" ? "न्यूनतम ऑर्डर राशि" : "Min Order Value"}
-                </div>
-                <div className="font-black text-blue-950 text-base mt-0.5">
-                  ₹{Number(d.minAmount).toLocaleString('en-IN')}
-                </div>
-                <div className="mt-1.5 bg-emerald-100 text-emerald-800 text-[10px] font-black py-0.5 px-2 rounded-lg border border-emerald-300 inline-block">
-                  🎉 {d.percent}% EXTRA OFF
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
 
       {showProductsModal && (

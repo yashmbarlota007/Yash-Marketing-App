@@ -79,21 +79,6 @@ export function Cart(props) {
   useEffect(() => {
     fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: "getDiscounts" }),
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-    })
-    .then((r) => r.json())
-    .then((res) => { 
-      if (res && res.success && res.data.length > 0) {
-        setDiscounts(res.data); 
-      }
-    })
-    .catch(() => {
-      console.log("Discount API Failed");
-    });
-
-    fetch(API_URL, {
-      method: 'POST',
       body: JSON.stringify({ action: "getSchemes" }),
       headers: { 'Content-Type': 'text/plain;charset=utf-8' }
     })
@@ -267,32 +252,17 @@ export function Cart(props) {
   // 🚫 Zero extra discounts on unlocked Offer items & Combos; all other regular accessories keep normal discounts
   const discountableRegularAmount = Math.max(0, regularNonComboAmount - offerItemsAmount);
 
-  const safeDiscounts = Array.isArray(discounts) ? discounts : [];
-  var sortedDiscountsDesc = [...safeDiscounts].map((d) => {
-    return { minAmount: getNum(d.minAmount), percent: getNum(d.percent) };
-  })
-  .filter((d) => !isNaN(d.minAmount) && !isNaN(d.percent))
-  .sort((a, b) => b.minAmount - a.minAmount);
-  
-  let potentialBulkPercent = 0;
-  for (var i = 0; i < sortedDiscountsDesc.length; i++) { 
-    if (regularTotalAmount >= sortedDiscountsDesc[i].minAmount) { 
-      potentialBulkPercent = sortedDiscountsDesc[i].percent; 
-      break; 
-    } 
-  }
-  
-  // 🚫 Smartphone items, Combo items, and Offer items receive ZERO wholesale/cash/target discounts!
-  // Slabs & cash discounts apply strictly to regular non-offer accessories!
-  const potentialBulkDiscount = discountableRegularAmount > 0 ? Math.round(discountableRegularAmount * (potentialBulkPercent / 100)) : 0;
-  const regularAfterPotentialBulk = Math.max(0, discountableRegularAmount - potentialBulkDiscount);
+  // Bulk discount slabs disabled per user request; only cash payment discount applies to regular items
+  const potentialBulkPercent = 0;
+  const potentialBulkDiscount = 0;
+  const regularAfterPotentialBulk = discountableRegularAmount;
   const potentialCashDiscount = regularAfterPotentialBulk > 0 ? Math.round(regularAfterPotentialBulk * 0.02) : 0;
 
   const isNoDiscountMode = paymentMode === 'NO_DISCOUNT';
   const isEligibleForDiscount = !isNoDiscountMode && (paymentMode === 'COD' || paymentMode === 'UPI' || paymentMode === 'DAILY');
-  const bulkDiscountAmount = isEligibleForDiscount ? potentialBulkDiscount : 0;
+  const bulkDiscountAmount = 0;
   const cashDiscountAmount = isEligibleForDiscount ? potentialCashDiscount : 0;
-  const totalMissedSavings = potentialBulkDiscount + potentialCashDiscount;
+  const totalMissedSavings = potentialCashDiscount;
 
   // 🟢 ₹1 PER FREEBIE ITEM CALCULATION FOR BACKEND & FINAL TOTAL
   let totalFreebieCost = 0;
@@ -688,17 +658,6 @@ export function Cart(props) {
                 </span>
                 <span className="font-black text-sm">
                   -₹{comboDiscountAmount.toLocaleString('en-IN')}
-                </span>
-              </div>
-            )}
-            
-            {bulkDiscountAmount > 0 && (
-              <div className="flex justify-between items-center mt-2 text-green-700">
-                <span className="font-black uppercase text-[10px]">
-                  Bulk Discount ({potentialBulkPercent}%)
-                </span>
-                <span className="font-black text-sm">
-                  -₹{bulkDiscountAmount.toLocaleString('en-IN')}
                 </span>
               </div>
             )}
