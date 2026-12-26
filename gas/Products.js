@@ -10,10 +10,10 @@ function getProducts() {
       var moreImagesArray = [];
       
       for (var j = 0; j < headers.length; j++) {
+        var cellValue = data[i][j];
         if (headers[j] !== "") {
           var headerName = headers[j].toString().trim();
           var cleanHeader = headerName.toLowerCase().replace(/[^a-z0-9]/g, "");
-          var cellValue = data[i][j];
           
           if (cleanHeader === "moreimages") {
             if (cellValue && cellValue.toString().trim() !== "") {
@@ -22,6 +22,11 @@ function getProducts() {
           } else {
             product[headerName] = cellValue;
           }
+          if (j === 0 && cleanHeader !== "itemcode" && cellValue !== "") {
+            product["ItemCode"] = cellValue;
+          }
+        } else if (j === 0 && cellValue !== "") {
+          product["ItemCode"] = cellValue;
         }
       }
       

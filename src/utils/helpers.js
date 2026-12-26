@@ -57,6 +57,27 @@ export function getProp(obj, propName) {
       }
     }
   }
+  // Fallback when Google Sheet Column A header ('ItemCode') is missing or overwritten
+  if (cleanTarget === "itemcode") {
+    var altKeys = ["item_code", "productcode", "sku", "code"];
+    for (var a = 0; a < altKeys.length; a++) {
+      for (var ak in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, ak) && ak.toLowerCase().replace(/[^a-z0-9]/g, "") === altKeys[a]) {
+          if (obj[ak]) return obj[ak];
+        }
+      }
+    }
+    var keys = Object.keys(obj);
+    for (var i = 0; i < keys.length; i++) {
+      var val = obj[keys[i]];
+      if (typeof val === "string" && /^YMd+/i.test(val.trim())) {
+        return val.trim();
+      }
+    }
+    if (keys.length > 0 && keys[0].length > 30 && obj[keys[0]] !== undefined && obj[keys[0]] !== "") {
+      return String(obj[keys[0]]).trim();
+    }
+  }
   return "";
 }
 
