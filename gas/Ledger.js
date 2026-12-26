@@ -317,165 +317,185 @@ function isMatchingLedgerSection(row, targetShopName, targetPhone) {
   return false;
 }
 
+function extractLedgerTransactionsFromSheet(ledgerSheet, targetShopName, targetPhone) {
+  var isTargetSection = false;
+  var matchedSectionCount = 0;
+  var ledgerData = ledgerSheet.getDataRange().getValues();
+  var dealerTransactions = [];
+  var lastSeenDate = "";
+  var drIdx = 6, crIdx = 7, vchTypeIdx = 4, vchNoIdx = 5, partIdx = 2;
+
+  for (var j = 0; j < ledgerData.length; j++) {
+    var row = ledgerData[j];
+    if (!row || row.length < 2) continue;
+
+    var colA = row[0] ? row[0].toString().trim() : "";
+    var isHeaderRow = isMatchingLedgerSection(row, targetShopName, targetPhone);
+    var hasAnyLedgerMarker = false;
+    for (var c = 0; c < Math.min(4, row.length); c++) {
+      var cStr = String(row[c] || "").toLowerCase();
+      if (cStr.indexOf("ledger:") > -1 || cStr.indexOf("ledger :") > -1 || cStr.indexOf("ledger name:") > -1 || cStr.indexOf("party name:") > -1 || cStr.indexOf("account:") > -1 || cStr.indexOf("party:") > -1) {
+        hasAnyLedgerMarker = true;
+        break;
+      }
+    }
+
+    if (hasAnyLedgerMarker) {
+      if (isHeaderRow) {
+        isTargetSection = true;
+        matchedSectionCount++;
+        lastSeenDate = "";
+        drIdx = 6; crIdx = 7; vchTypeIdx = 4; vchNoIdx = 5; partIdx = 2;
+      } else {
+        isTargetSection = false;
+      }
+      continue;
+    }
+
+    if (isTargetSection) {
+      var hasDateHeader = false;
+      for (var c = 0; c < row.length; c++) {
+        var headerVal = row[c] ? row[c].toString().toLowerCase().replace(/\./g, '').trim() : "";
+        if (headerVal === "date") hasDateHeader = true;
+        else if (headerVal === "particulars" || headerVal === "details") partIdx = c;
+        else if (headerVal === "vch type" || headerVal === "voucher type") vchTypeIdx = c;
+        else if (headerVal === "vch no" || headerVal === "voucher no") vchNoIdx = c;
+        else if (headerVal === "debit" || headerVal === "dr" || headerVal === "debit amount") drIdx = c;
+        else if (headerVal === "credit" || headerVal === "cr" || headerVal === "credit amount") crIdx = c;
+      }
+      if (hasDateHeader) continue;
+
+      var isDateColANumberOnly = colA !== "" && !isNaN(colA.replace(/,/g, '')) && colA.indexOf('-') === -1;
+      if (isDateColANumberOnly) continue;
+
+      var debitVal = parseFloat(row[drIdx] ? row[drIdx].toString().replace(/,/g, '') : "0") || 0;
+      var creditVal = parseFloat(row[crIdx] ? row[crIdx].toString().replace(/,/g, '') : "0") || 0;
+      var vchType = row[vchTypeIdx] ? row[vchTypeIdx].toString().replace(/\n/g, ' ').trim() : "";
+      var vchNo = row[vchNoIdx] ? row[vchNoIdx].toString().trim() : "";
+
+      var particulars = row[partIdx] ? row[partIdx].toString().replace(/\n/g, ' ').trim() : "";
+      if (particulars.toLowerCase() === "cr" || particulars.toLowerCase() === "dr") {
+        particulars = row[partIdx + 1] ? row[partIdx + 1].toString().replace(/\n/g, ' ').trim() : "";
+      }
+      if (particulars === "") particulars = "Transaction";
+
+      var lowerP = particulars.toLowerCase();
+      var isOpeningBalance = (lowerP.indexOf("opening balance") > -1);
+      var isClosingBalance = (lowerP.indexOf("closing balance") > -1);
+      var hasAmount = (debitVal > 0 || creditVal > 0);
+
+      if (isClosingBalance) continue;
+      if (!isOpeningBalance && !hasAmount) continue;
+
+      var dateStr = "";
+      if (row[0] instanceof Date) {
+        dateStr = Utilities.formatDate(row[0], Session.getScriptTimeZone(), "dd-MM-yyyy");
+        lastSeenDate = dateStr;
+      } else if (colA !== "") {
+        dateStr = colA;
+        lastSeenDate = dateStr;
+      } else {
+        dateStr = isOpeningBalance ? "Opening" : lastSeenDate;
+      }
+
+      dealerTransactions.push({
+        date: dateStr,
+        particulars: particulars,
+        vchType: vchType,
+        vchNo: vchNo,
+        debit: debitVal,
+        credit: creditVal
+      });
+    }
+  }
+
+  return { transactions: dealerTransactions, matchedSectionCount: matchedSectionCount };
+}
+
 function getLedger(phone, optionalShopName) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var dealersSheet = ss.getSheetByName("Dealers") || ss.getSheetByName("dealers") || ss.getSheetByName("DEALERS");
     var ledgerSheet = ss.getSheetByName("Ledger") || ss.getSheetByName("ledger") || ss.getSheetByName("LEDGER");
-    
-    // Fallback: If Ledger not in active spreadsheet (or has no rows), check connected main backend
-    if (!ledgerSheet || ledgerSheet.getLastRow() <= 1) {
-      var mainBackendSpreadsheetId = "1nFxdcul3UiAgOoEaF2y-ejqSaMhFwDDGTnbp8BMvmvI";
-      try {
-        var mbSs = SpreadsheetApp.openById(mainBackendSpreadsheetId);
-        if (mbSs) {
-          var mbLedger = mbSs.getSheetByName("Ledger") || mbSs.getSheetByName("ledger") || mbSs.getSheetByName("LEDGER");
-          if (mbLedger && mbLedger.getLastRow() > 1) {
-            ledgerSheet = mbLedger;
-          }
-          if (!dealersSheet) dealersSheet = mbSs.getSheetByName("Dealers") || mbSs.getSheetByName("dealers");
-        }
-      } catch(mbErr) {}
-    }
+    var mainBackendSpreadsheetId = "1nFxdcul3UiAgOoEaF2y-ejqSaMhFwDDGTnbp8BMvmvI";
 
-    if (!ledgerSheet) {
-      return { success: false, message: "'Ledger' sheet nahi mila." };
-    }
-    
     var targetPhone = phone ? phone.toString().replace(/\D/g, '').slice(-10) : "";
     var targetShopName = optionalShopName ? optionalShopName.toString().trim() : "";
-    
-    if (dealersSheet) {
-      var dealersData = dealersSheet.getDataRange().getValues();
+
+    function resolveDealerNameFromSheet(dSheet) {
+      if (!dSheet || !targetPhone) return "";
+      var dealersData = dSheet.getDataRange().getValues();
       for (var i = 1; i < dealersData.length; i++) {
         var dealerPhoneRaw = dealersData[i][0];
         if (dealerPhoneRaw) {
           var cleanDealerPhone = dealerPhoneRaw.toString().replace(/\D/g, '').slice(-10);
           if (cleanDealerPhone === targetPhone) {
-            targetShopName = dealersData[i][1] ? dealersData[i][1].toString().trim() : targetShopName;
-            break;
+            return dealersData[i][1] ? dealersData[i][1].toString().trim() : "";
+          }
+        }
+      }
+      return "";
+    }
+
+    var resolvedName = resolveDealerNameFromSheet(dealersSheet);
+    if (resolvedName) targetShopName = resolvedName;
+
+    var mbSs = null;
+    function getMainBackendSs() {
+      if (mbSs) return mbSs;
+      try {
+        mbSs = SpreadsheetApp.openById(mainBackendSpreadsheetId);
+      } catch(mbErr) { mbSs = null; }
+      return mbSs;
+    }
+
+    if (!targetShopName) {
+      var fallbackSsForDealer = getMainBackendSs();
+      if (fallbackSsForDealer) {
+        var mbDealers = fallbackSsForDealer.getSheetByName("Dealers") || fallbackSsForDealer.getSheetByName("dealers");
+        var fbName = resolveDealerNameFromSheet(mbDealers);
+        if (fbName) targetShopName = fbName;
+      }
+    }
+
+    if (!targetShopName || targetShopName === "") {
+      return { success: false, message: "Dealer registered nahi hai." };
+    }
+
+    var result = { transactions: [], matchedSectionCount: 0 };
+    if (ledgerSheet && ledgerSheet.getLastRow() > 1) {
+      result = extractLedgerTransactionsFromSheet(ledgerSheet, targetShopName, targetPhone);
+    }
+
+    // Fallback: if active Ledger sheet is missing, empty, #REF!/stale, or had 0 transactions, check main Tally backend
+    if (result.transactions.length === 0) {
+      var fallbackSs = getMainBackendSs();
+      if (fallbackSs) {
+        var mbLedger = fallbackSs.getSheetByName("Ledger") || fallbackSs.getSheetByName("ledger") || fallbackSs.getSheetByName("LEDGER");
+        if (mbLedger && mbLedger.getLastRow() > 1) {
+          var fbResult = extractLedgerTransactionsFromSheet(mbLedger, targetShopName, targetPhone);
+          if (fbResult.transactions.length > 0 || fbResult.matchedSectionCount > result.matchedSectionCount) {
+            result = fbResult;
           }
         }
       }
     }
-    
-    if (!targetShopName || targetShopName === "") {
-      return { success: false, message: "Dealer registered nahi hai." };
-    }
-    
-    var isTargetSection = false;
-    var matchedSectionCount = 0;
-    var ledgerData = ledgerSheet.getDataRange().getValues();
-    var dealerTransactions = [];
-    var lastSeenDate = ""; 
-    
-    var drIdx = 6, crIdx = 7, vchTypeIdx = 4, vchNoIdx = 5, partIdx = 2;
-    
-    for (var j = 0; j < ledgerData.length; j++) {
-      var row = ledgerData[j];
-      if (!row || row.length < 2) continue; 
-      
-      var colA = row[0] ? row[0].toString().trim() : "";
-      
-      // Check for section header
-      var isHeaderRow = isMatchingLedgerSection(row, targetShopName, targetPhone);
-      var hasAnyLedgerMarker = false;
-      for (var c = 0; c < Math.min(4, row.length); c++) {
-        var cStr = String(row[c] || "").toLowerCase();
-        if (cStr.indexOf("ledger:") > -1 || cStr.indexOf("ledger :") > -1 || cStr.indexOf("ledger name:") > -1 || cStr.indexOf("party name:") > -1 || cStr.indexOf("account:") > -1 || cStr.indexOf("party:") > -1) {
-          hasAnyLedgerMarker = true;
-          break;
-        }
-      }
 
-      if (hasAnyLedgerMarker) {
-        if (isHeaderRow) {
-          isTargetSection = true;
-          matchedSectionCount++;
-          lastSeenDate = ""; 
-          drIdx = 6; crIdx = 7; vchTypeIdx = 4; vchNoIdx = 5; partIdx = 2;
-        } else {
-          isTargetSection = false;
-        }
-        continue;
-      }
-      
-      if (isTargetSection) {
-        // Detect table header row (e.g. contains "date")
-        var hasDateHeader = false;
-        for (var c = 0; c < row.length; c++) {
-          var headerVal = row[c] ? row[c].toString().toLowerCase().replace(/\./g, '').trim() : "";
-          if (headerVal === "date") hasDateHeader = true;
-          else if (headerVal === "particulars" || headerVal === "details") partIdx = c;
-          else if (headerVal === "vch type" || headerVal === "voucher type") vchTypeIdx = c;
-          else if (headerVal === "vch no" || headerVal === "voucher no") vchNoIdx = c;
-          else if (headerVal === "debit" || headerVal === "dr" || headerVal === "debit amount") drIdx = c;
-          else if (headerVal === "credit" || headerVal === "cr" || headerVal === "credit amount") crIdx = c;
-        }
-        if (hasDateHeader) continue;
-        
-        var isDateColANumberOnly = colA !== "" && !isNaN(colA.replace(/,/g, '')) && colA.indexOf('-') === -1;
-        if (isDateColANumberOnly) continue; 
-        
-        var debitVal = parseFloat(row[drIdx] ? row[drIdx].toString().replace(/,/g, '') : "0") || 0;
-        var creditVal = parseFloat(row[crIdx] ? row[crIdx].toString().replace(/,/g, '') : "0") || 0;
-        var vchType = row[vchTypeIdx] ? row[vchTypeIdx].toString().replace(/\n/g, ' ').trim() : "";       
-        var vchNo = row[vchNoIdx] ? row[vchNoIdx].toString().trim() : "";       
-        
-        var particulars = row[partIdx] ? row[partIdx].toString().replace(/\n/g, ' ').trim() : "";
-        if (particulars.toLowerCase() === "cr" || particulars.toLowerCase() === "dr") {
-           particulars = row[partIdx + 1] ? row[partIdx + 1].toString().replace(/\n/g, ' ').trim() : "";
-        }
-        if (particulars === "") particulars = "Transaction"; 
-        
-        var lowerP = particulars.toLowerCase();
-        var isOpeningBalance = (lowerP.indexOf("opening balance") > -1);
-        var isClosingBalance = (lowerP.indexOf("closing balance") > -1);
-        var hasAmount = (debitVal > 0 || creditVal > 0);
-        
-        if (isClosingBalance) {
-          continue; 
-        }
-        
-        if (!isOpeningBalance && !hasAmount) {
-          continue; 
-        }
-        
-        var dateStr = "";
-        if (row[0] instanceof Date) {
-          dateStr = Utilities.formatDate(row[0], Session.getScriptTimeZone(), "dd-MM-yyyy");
-          lastSeenDate = dateStr;
-        } else if (colA !== "") {
-          dateStr = colA;
-          lastSeenDate = dateStr;
-        } else {
-           if (isOpeningBalance) dateStr = "Opening";
-           else dateStr = lastSeenDate; 
-        }
-        
-        dealerTransactions.push({
-          date: dateStr,
-          particulars: particulars, 
-          vchType: vchType, 
-          vchNo: vchNo, 
-          debit: debitVal,
-          credit: creditVal
-        });
-      }
+    if (!ledgerSheet && result.transactions.length === 0 && result.matchedSectionCount === 0) {
+      return { success: false, message: "'Ledger' sheet nahi mila." };
     }
-    
-    if (dealerTransactions.length === 0) {
-      if (matchedSectionCount === 0) {
+
+    if (result.transactions.length === 0) {
+      if (result.matchedSectionCount === 0) {
         return { success: false, message: "Ledger sheet me '" + targetShopName + "' naam ka ledger section nahi mila." };
       }
       return { success: false, message: "Ledger found but no transactions are recorded yet." };
     }
-    return { success: true, data: dealerTransactions };
+    return { success: true, data: result.transactions };
   } catch (err) {
     return { success: false, message: err.toString() };
   }
 }
-
 
 function getDealerTargetStats(phone) {
   try {
