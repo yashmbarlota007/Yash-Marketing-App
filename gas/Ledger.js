@@ -290,14 +290,23 @@ function isMatchingLedgerSection(row, targetShopName, targetPhone) {
 
   if (normSection.indexOf(normTarget) > -1 || normTarget.indexOf(normSection) > -1) return true;
 
-  var strippedSection = normSection.replace(/^(ms|m\/s|shree|shri)/, '');
-  var strippedTarget = normTarget.replace(/^(ms|m\/s|shree|shri)/, '');
-  if (strippedSection === strippedTarget) return true;
+  var strippedSection = normSection.replace(/^(ms|m\/s|shree|shri|sri)/, '');
+  var strippedTarget = normTarget.replace(/^(ms|m\/s|shree|shri|sri)/, '');
+  if (strippedSection && strippedSection === strippedTarget) return true;
   if (strippedSection.length >= 5 && strippedTarget.length >= 5) {
     if (strippedSection.indexOf(strippedTarget) > -1 || strippedTarget.indexOf(strippedSection) > -1) return true;
   }
+  // Common prefix match (handles minor spelling differences like COMMUTATION vs COMMUNICATION)
+  if (strippedSection.length >= 10 && strippedTarget.length >= 10) {
+    var prefixLen = 0;
+    var minLen = Math.min(strippedSection.length, strippedTarget.length);
+    while (prefixLen < minLen && strippedSection.charAt(prefixLen) === strippedTarget.charAt(prefixLen)) {
+      prefixLen++;
+    }
+    if (prefixLen >= 10 && prefixLen >= Math.floor(minLen * 0.65)) return true;
+  }
 
-  var genericWords = ['mobile', 'shopee', 'shop', 'services', 'agency', 'agencies', 'enterprises', 'telecom', 'point', 'world', 'pvt', 'ltd', 'and', 'the', 'co', 'communication', 'communications'];
+  var genericWords = ['mobile', 'shopee', 'shop', 'services', 'agency', 'agencies', 'enterprises', 'telecom', 'point', 'world', 'pvt', 'ltd', 'and', 'the', 'co', 'communication', 'communications', 'commutation', 'shree', 'shri', 'sri', 'new'];
   var targetWords = targetShopName.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(function(w) {
     return w.length >= 3 && genericWords.indexOf(w) === -1;
   });
@@ -307,7 +316,7 @@ function isMatchingLedgerSection(row, targetShopName, targetPhone) {
     if (primaryWord.length >= 4 && normSection.indexOf(primaryWord) > -1) {
       if (targetWords.length === 1) return true;
       var otherMatches = targetWords.slice(1).some(function(tw) {
-        return normSection.indexOf(tw) > -1;
+        return normSection.indexOf(tw) > -1 || (tw.length >= 5 && normSection.indexOf(tw.substring(0, 5)) > -1);
       });
       if (otherMatches) return true;
       if (normSection.length <= primaryWord.length + 15) return true;
