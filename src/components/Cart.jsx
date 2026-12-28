@@ -7,6 +7,8 @@ import {
   calculateSchemeProgress, 
   getProductSchemes,
   normalizeSchemes,
+  getDisplayPrice,
+  isPromoterUser,
   isAlwaysLiveBrandProduct,
   compressImageFile,
   PHONEPE_QR_URL, 
@@ -27,6 +29,11 @@ export function Cart(props) {
   var setView = props.setView;
   var callAPI = props.callAPI;
   var globalProps = props.globalProps || {};
+  const isPromoter = Boolean(globalProps.isPromoter || isPromoterUser(user));
+  const [promoterShopName, setPromoterShopName] = useState(() => {
+    try { return localStorage.getItem('yashPromoterActiveShop') || user.assignedShop || user.shopName || ''; }
+    catch (_) { return user.assignedShop || user.shopName || ''; }
+  });
   var lang = props.lang || 'en';
   var targetStats = props.targetStats || (user && user.targetStats) || {};
   
@@ -175,17 +182,17 @@ export function Cart(props) {
         let itemQty = getNum(item.qty); // Enforced Number typing
         if (n.includes(broadTargets[0])) { 
           t1Qty += itemQty; 
-          t1Price = getNum(getProp(item, "DealerPrice")); 
+          t1Price = getDisplayPrice(item, isPromoter); 
         }
         else if (n.includes(broadTargets[1])) { 
           t2Qty += itemQty; 
-          t2Price = getNum(getProp(item, "DealerPrice")); 
+          t2Price = getDisplayPrice(item, isPromoter); 
         }
       });
       
       combosApplied = Math.min(t1Qty, t2Qty);
       
-      if (combosApplied > 0) {
+      if (!isPromoter && combosApplied > 0) {
         const match = String(comboScheme.message).match(/₹(\d+)/) || String(comboScheme.reward).match(/₹(\d+)/) || String(comboScheme.reward).match(/(\d+)/);
         singleComboEffectivePrice = match ? parseInt(match[1] || match[0]) : 400; 
         const originalComboPrice = t1Price + t2Price;
@@ -198,7 +205,7 @@ export function Cart(props) {
 
   const smartphoneAmount = cartItems.reduce((acc, item) => {
     if (isItemSmartphone(item)) {
-      const price = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
+      const price = getDisplayPrice(item, isPromoter);
       return acc + (price * getNum(item.qty));
     }
     return acc;
@@ -206,7 +213,7 @@ export function Cart(props) {
 
   const regularBaseAmount = cartItems.reduce((acc, item) => {
     if (!isItemSmartphone(item)) {
-      const price = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
+      const price = getDisplayPrice(item, isPromoter);
       return acc + (price * getNum(item.qty));
     }
     return acc;
@@ -241,7 +248,7 @@ export function Cart(props) {
 
   const offerItemsList = cartItems.filter(i => !isItemSmartphone(i) && isItemInUnlockedScheme(i));
   const offerItemsAmount = offerItemsList.reduce((acc, item) => {
-    const price = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
+    const price = getDisplayPrice(item, isPromoter);
     return acc + (price * getNum(item.qty));
   }, 0);
   const offerItemsQty = offerItemsList.reduce((a, c) => a + getNum(c.qty), 0);
@@ -261,7 +268,7 @@ export function Cart(props) {
   const isNoDiscountMode = paymentMode === 'NO_DISCOUNT';
   const isEligibleForDiscount = !isNoDiscountMode && (paymentMode === 'COD' || paymentMode === 'UPI' || paymentMode === 'DAILY');
   const bulkDiscountAmount = 0;
-  const cashDiscountAmount = isEligibleForDiscount ? potentialCashDiscount : 0;
+  const cashDiscountAmount = (!isPromoter && isEligibleForDiscount) ? potentialCashDiscount : 0;
   const totalMissedSavings = potentialCashDiscount;
 
   // 🟢 ₹1 PER FREEBIE ITEM CALCULATION FOR BACKEND & FINAL TOTAL
@@ -396,7 +403,10 @@ export function Cart(props) {
       action: "placeOrder",
       order: { 
         phone: user.phone, 
-        shopName: user.shopName, 
+        shopName: (isPromoter && promoterShopName.trim()) ? promoterShopName.trim() : user.shopName,
+        isPromoter: isPromoter,
+        promoterName: isPromoter ? (user.promoterName || user.shopName) : '',
+        empId: user.empId || '', 
         items: finalItemsStr, 
         totalAmount: baseTotalAmount, 
         finalAmount: finalAmount, 
@@ -447,7 +457,22 @@ export function Cart(props) {
   // 5. RENDER CART UI
   // ==========================================
   return (
-    <div className="p-4 bg-gray-50 min-h-screen pb-[180px] font-sans relative">
+<div className="p-4 bg-gray-50 min-h-screen pb-[180px] font-sans relative">
+      {isPromoter && (
+        <div className="mb-3 bg-indigo-50 border border-indigo-200 rounded-2xl p-3">
+          <div className="text-[10px] font-black text-indigo-800 uppercase mb-1">📦 Warehouse Dispatch Order — Kis Shop Ke Liye?</div>
+          <input
+            type="text"
+            value={promoterShopName}
+            onChange={(e) => {
+              setPromoterShopName(e.target.value);
+              try { localStorage.setItem('yashPromoterActiveShop', e.target.value); } catch(_) {}
+            }}
+            placeholder="Shop / Dealer naam likhein..."
+            className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs font-black text-gray-900 outline-none"
+          />
+        </div>
+      )}
 
       {activeLockedSchemes.length > 0 && (
         <div className="grid grid-cols-2 gap-3 mb-6">
@@ -495,7 +520,7 @@ export function Cart(props) {
               {cartItems.map((item) => {
                 var smartImg = getSmartImage(item);
                 var itemName = String(getProp(item, "ProductName") || "Premium Item");
-                var dealerPrice = getNum(getProp(item, "DealerPrice"));
+                var dealerPrice = getDisplayPrice(item, isPromoter);
                 var itemCode = String(getProp(item, "ItemCode") || "");
                 var showOnOrder = isAlwaysLiveBrandProduct(item) && getNum(getProp(item, "Stock")) <= 0;
                 var currentQty = getNum(item.qty);
@@ -683,7 +708,7 @@ export function Cart(props) {
 
       {cartItems.length > 0 && (
         <React.Fragment>
-          {(!isEligibleForDiscount) && totalMissedSavings > 0 && (
+          {!isPromoter && (!isEligibleForDiscount) && totalMissedSavings > 0 && (
             <div className="mb-6 p-4 rounded-2xl bg-red-50 border-2 border-red-500 shadow-md animate-pulse">
               <h4 className="font-black text-red-900 text-sm flex items-center gap-2">
                 ⚠️ {t('missed_savings_title', lang, { amount: totalMissedSavings.toLocaleString('en-IN') })}
@@ -704,7 +729,7 @@ export function Cart(props) {
               <div className="flex justify-between items-center">
                 <div className="font-black text-blue-900 flex items-center gap-1.5 tracking-tight text-sm">
                   {t('payment_cod', lang)}
-                  <span className="text-[9px] font-bold text-gray-500">(2% CASH DISCOUNT)</span>
+                  {!isPromoter && <span className="text-[9px] font-bold text-gray-500">(2% CASH DISCOUNT)</span>}
                 </div>
                 <div className="bg-red-500 text-white text-[8px] px-2 py-0.5 rounded font-black">
                   EXTRA SAVINGS
@@ -721,7 +746,7 @@ export function Cart(props) {
                   <span className="bg-purple-600 text-white text-[10px] px-1.5 py-0.5 rounded font-bold">
                     PhonePe
                   </span> 
-                  UPI <span className="text-[9px] font-bold text-gray-500">(2% CASH DISCOUNT)</span>
+                  UPI {!isPromoter && <span className="text-[9px] font-bold text-gray-500">(2% CASH DISCOUNT)</span>}
                 </div>
                 <div className="bg-red-500 text-white text-[8px] px-2 py-0.5 rounded font-black">
                   EXTRA SAVINGS
@@ -801,7 +826,7 @@ export function Cart(props) {
               <div className="flex justify-between items-center">
                 <div className="font-black text-emerald-950 flex items-center gap-1.5 tracking-tight text-sm">
                   <span>🤝</span> {t('payment_daily', lang)}
-                  <span className="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-300">(2% DISCOUNT)</span>
+                  {!isPromoter && <span className="text-[9px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded border border-emerald-300">(2% DISCOUNT)</span>}
                 </div>
                 <div className="bg-red-500 text-white text-[8px] px-2 py-0.5 rounded font-black">
                   EXTRA SAVINGS

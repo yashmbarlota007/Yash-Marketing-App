@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { t, translateOfferText, translateReward, translateProductName } from '../utils/translations';
-import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate, normalizeSchemes, isAlwaysLiveBrandProduct } from '../utils/helpers';
+import { API_URL, getNum, getProp, getSmartImage, groupProductsByVariant, calculateSchemeProgress, DEFAULT_DISCOUNTS, getProductNetRate, getDisplayPrice, isPromoterUser, normalizeSchemes, isAlwaysLiveBrandProduct } from '../utils/helpers';
 
 
 // 🎯 VERIFIED HIGH-RESOLUTION HERO PRODUCT IMAGES FOR SCHEME CAMPAIGNS
@@ -36,6 +36,7 @@ export default function OffersView(props) {
   var setView = props.setView;
   var lang = props.lang || 'en';
   var globalProps = props.globalProps || {};
+  const isPromoter = Boolean(globalProps.isPromoter || isPromoterUser(props.user));
   var setProducts = props.setProducts;
 
   const [schemes, setSchemes] = useState([]);
@@ -205,7 +206,7 @@ export default function OffersView(props) {
   };
 
   const groupedModalProducts = groupProductsByVariant(activeSchemeProducts);
-  const orig10PairPrice = groupedModalProducts.reduce((sum, p) => sum + (getNum(getProp(p, "DealerPrice")) * 10), 0);
+  const orig10PairPrice = groupedModalProducts.reduce((sum, p) => sum + (getDisplayPrice(p, isPromoter) * 10), 0);
   const combo10PairPrice = activeComboPrice * 10;
   const modalSavings = orig10PairPrice > combo10PairPrice ? orig10PairPrice - combo10PairPrice : 0;
 
@@ -253,7 +254,7 @@ export default function OffersView(props) {
         const effectiveProds = liveMatched.length > 0 ? liveMatched : matchedProds;
         const heroProd = effectiveProds.find(p => getSmartImage(p)) || effectiveProds[0];
         const heroImg = (heroProd ? getSmartImage(heroProd) : null) || CAMPAIGN_HERO_IMAGES[groupKey] || 'https://www.boat-lifestyle.com/cdn/shop/products/Untitled-10_600x.png?v=1618990378';
-        const dp = (heroProd ? getNum(getProp(heroProd, 'DealerPrice') || getProp(heroProd, 'Price') || heroProd.rate || heroProd.price) : 0) || DEFAULT_CAMPAIGN_DPS[groupKey] || 0;
+        const dp = isPromoter ? (heroProd ? getDisplayPrice(heroProd, true) : 0) : ((heroProd ? getNum(getProp(heroProd, 'DealerPrice') || getProp(heroProd, 'Price') || heroProd.rate || heroProd.price) : 0) || DEFAULT_CAMPAIGN_DPS[groupKey] || 0);
         const brand = heroProd ? String(getProp(heroProd, 'Brand') || 'OFFER').toUpperCase() : (targetStr.includes('boat') ? 'BOAT' : targetStr.includes('velocity') ? 'VELOCITY' : 'EXCLUSIVE');
 
         let title = sch.message;
@@ -486,7 +487,7 @@ export default function OffersView(props) {
                   {!globalProps.customerMode && card.dp > 0 && (
                     <div className="flex items-center flex-wrap gap-x-2.5 gap-y-1 mt-1.5">
                       <div className="flex items-baseline gap-1">
-                        <span className="text-[9px] font-black text-blue-900/70 uppercase">DP:</span>
+                        <span className="text-[9px] font-black text-blue-900/70 uppercase">{isPromoter ? 'MOP:' : 'DP:'}</span>
                         <span className="font-black text-base text-blue-950">₹{card.dp}</span>
                       </div>
 
@@ -520,7 +521,7 @@ export default function OffersView(props) {
                     {card.slabs.map((slab, sIdx) => (
                       <div key={sIdx} className="bg-white p-2 rounded-xl border border-gray-200/90 shadow-xs flex flex-col justify-between">
                         <span className="font-extrabold text-[10px] text-gray-800 leading-tight">📦 {slab.label}</span>
-                        {slab.netPrice ? (
+                        {(!isPromoter && slab.netPrice) ? (
                           <span className="font-black text-[11px] text-emerald-700 mt-0.5">Net: ₹{slab.netPrice}/pc</span>
                         ) : (
                           <span className="font-extrabold text-[10px] text-indigo-700 mt-0.5">{slab.giftText || '🎁 1 Free Gift'}</span>
@@ -610,7 +611,7 @@ export default function OffersView(props) {
                   
                   const currentQty = cart[String(getProp(activeVariant, "ItemCode") || "")] ? cart[String(getProp(activeVariant, "ItemCode") || "")].qty : 0;
                   const smartImg = getSmartImage(activeVariant);
-                  const dealerVal = getNum(getProp(activeVariant, "DealerPrice"));
+                  const dealerVal = getDisplayPrice(activeVariant, isPromoter);
                   const stockVal = getNum(getProp(activeVariant, "Stock"));
                   const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
                   const showOnOrder = isAlwaysLiveBrand && stockVal <= 0;
@@ -657,7 +658,7 @@ export default function OffersView(props) {
 
                       <div className="mt-1 relative z-20">
                         {(() => {
-                          const netRateInfo = !globalProps.customerMode ? getProductNetRate(activeVariant || p, schemes) : null;
+                          const netRateInfo = (!globalProps.customerMode && !isPromoter) ? getProductNetRate(activeVariant || p, schemes) : null;
                           if (netRateInfo) {
                             return (
                               <div className="mb-2 flex items-center flex-wrap gap-x-2 gap-y-1">
@@ -672,7 +673,7 @@ export default function OffersView(props) {
                               </div>
                             );
                           }
-                          return <div className="font-black text-lg mb-2 tracking-tight text-blue-950">₹{dealerVal}</div>;
+                          return <div className="font-black text-lg mb-2 tracking-tight text-blue-950">{dealerVal > 0 ? `${isPromoter ? 'MOP: ' : ''}₹${dealerVal}` : (isPromoter ? 'MOP Not Set' : '₹0')}</div>;
                         })()}
                         {!isComboModal && (
                           currentQty > 0 ? (

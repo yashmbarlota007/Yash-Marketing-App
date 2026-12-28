@@ -8,6 +8,8 @@ import {
   calculateSchemeProgress,
   getProductSchemes,
   getProductNetRate,
+  getDisplayPrice,
+  isPromoterUser,
   isAlwaysLiveBrandProduct,
   triggerCelebration,
   roundToNine,
@@ -28,7 +30,7 @@ import {
 
 
 // 🎯 TARGET VS ACHIEVEMENT COMPONENT (MONTHLY & QUARTERLY 20% GROWTH DASHBOARD)
-export function TargetCard({ targetStats, lang, customerMode, setView, globalProps, user, callAPI }) {
+export function TargetCard({ targetStats, lang, customerMode, isPromoter, setView, globalProps, user, callAPI }) {
   const [activeModal, setActiveModal] = useState(null); // 'monthly' | 'quarterly' | null
   const [localBills, setLocalBills] = useState(null);
   const [loadingBills, setLoadingBills] = useState(false);
@@ -58,7 +60,7 @@ export function TargetCard({ targetStats, lang, customerMode, setView, globalPro
     }
   }, [activeModal, user?.phone]);
 
-  if (customerMode) return null;
+  if (customerMode || isPromoter) return null;
   if (!targetStats) return null;
   const rawM = Number(targetStats.monthlyTarget) || 0;
   // Minimum monthly target for any dealer is ₹15,000
@@ -494,7 +496,8 @@ export function Catalog(props) {
   var setProducts = props.setProducts;
   var setView = props.setView;
   var callAPI = props.callAPI;
-  var globalProps = props.globalProps;
+  var globalProps = props.globalProps || {};
+  const isPromoter = Boolean(globalProps.isPromoter || isPromoterUser(user));
   var passedSchemes = props.schemes || [];
   var lang = props.lang || 'en';
   var setLang = props.setLang;
@@ -579,7 +582,7 @@ export function Catalog(props) {
   // ==========================================
   const cartItems = Object.values(cart);
   const totalAmount = cartItems.reduce((a, b) => {
-    return a + (getNum(getProp(b, "DealerPrice")) * b.qty);
+    return a + (getDisplayPrice(b, isPromoter) * b.qty);
   }, 0) - (function(){
     let nQty = 0;
     let pQty = 0;
@@ -660,7 +663,7 @@ export function Catalog(props) {
     if (globalProps && typeof globalProps.logSpyData === "function" && p) {
       const pName = String(getProp(p, "ProductName") || getProp(p, "Product Name") || "");
       const pCode = String(getProp(p, "ItemCode") || "");
-      const pPrice = getNum(getProp(p, "DealerPrice") || p.DealerPrice || p.rate || p.price);
+      const pPrice = getDisplayPrice(p, isPromoter);
       globalProps.logSpyData("Viewed Product", `${pName} (${pCode}) | ?${pPrice}`);
     }
   };
@@ -798,6 +801,7 @@ export function Catalog(props) {
         productsList: itemsList,
         user,
         customerMode: Boolean(globalProps && globalProps.customerMode),
+        isPromoter,
         categoryName: categoryLabel,
         schemes,
         activeVariants
@@ -838,6 +842,7 @@ export function Catalog(props) {
         activeVariant: target,
         user,
         customerMode: Boolean(globalProps && globalProps.customerMode),
+        isPromoter,
         schemes
       });
       const appUrl = buildAppDeepLink({ category: itemCat, itemCode, productName: prodName });
@@ -868,6 +873,7 @@ export function Catalog(props) {
       product: productObj,
       activeVariant: activeVarObj,
       customerMode: Boolean(globalProps && globalProps.customerMode),
+      isPromoter,
       schemes
     });
     setCopiedModalLink(false);
@@ -897,7 +903,7 @@ export function Catalog(props) {
     }
     
     const itemTitle = String(getProp(product, "ProductName") || getProp(product, "Product Name") || itemCode);
-    const itemPrice = getNum(getProp(product, "DealerPrice") || product.DealerPrice || product.rate || product.price);
+    const itemPrice = getDisplayPrice(product, isPromoter);
 
     if (newQty <= 0) {
       delete updated[itemCode];
@@ -957,8 +963,8 @@ export function Catalog(props) {
           const currentQty = cart[String(getProp(activeVariant, "ItemCode") || "")] ? cart[String(getProp(activeVariant, "ItemCode") || "")].qty : 0;
           const smartImg = getSmartImage(activeVariant);
           const mrpVal = getNum(getProp(activeVariant, "MRP"));
-          const dealerVal = getNum(getProp(activeVariant, "DealerPrice"));
-          const hasDiscount = mrpVal > dealerVal && dealerVal > 0;
+          const dealerVal = getDisplayPrice(activeVariant, isPromoter);
+          const hasDiscount = !isPromoter && mrpVal > dealerVal && dealerVal > 0;
           const stockVal = getNum(getProp(activeVariant, "Stock"));
           const isNewItem = String(getProp(activeVariant, "IsNew")).toUpperCase() === "TRUE" || String(getProp(activeVariant, "Tags")).toUpperCase().includes("NEW");
           const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
@@ -966,7 +972,7 @@ export function Catalog(props) {
           const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
           const itemSchemes = getProductSchemes(activeVariant || p, schemes);
           const hasOffer = itemSchemes && itemSchemes.length > 0;
-          const netRateInfo = !globalProps.customerMode ? getProductNetRate(activeVariant || p, schemes) : null;
+          const netRateInfo = (!globalProps.customerMode && !isPromoter) ? getProductNetRate(activeVariant || p, schemes) : null;
 
           return (
             <div 
@@ -1113,7 +1119,7 @@ export function Catalog(props) {
                       </div>
                     ) : (
                       <div className={`font-black text-lg mb-2 tracking-tight ${isOutOfStock ? 'text-gray-400' : 'text-blue-950'}`}>
-                        {dealerVal > 0 ? `₹${dealerVal}` : "Contact Us"}
+                        {dealerVal > 0 ? `${isPromoter ? "MOP: " : ""}₹${dealerVal}` : (isPromoter ? "MOP Not Set" : "Contact Us")}
                       </div>
                     )}
                     {dealerVal > 0 && (
@@ -1224,7 +1230,7 @@ export function Catalog(props) {
     mainContent = (
       <div className="p-4 pb-[200px]">
         {/* 🎯 DEALER TARGET VS ACHIEVEMENT DASHBOARD */}
-        <TargetCard targetStats={targetStats} lang={lang} customerMode={globalProps ? globalProps.customerMode : false} setView={setView} globalProps={globalProps} user={user} callAPI={callAPI} />
+        <TargetCard targetStats={targetStats} lang={lang} customerMode={globalProps ? globalProps.customerMode : false} isPromoter={isPromoter} setView={setView} globalProps={globalProps} user={user} callAPI={callAPI} />
         <h2 className="font-black text-gray-800 text-xl mb-4">{t('select_category', lang)}</h2>
         {types.length === 0 && !loading && (
           <div className="text-center p-8 bg-gray-50 rounded-2xl border text-gray-500 font-bold text-xs">
@@ -1300,9 +1306,9 @@ export function Catalog(props) {
     }
 
     if (sortFilter === "low") {
-      displayProducts.sort((a,b) => getNum(getProp(a, "DealerPrice")) - getNum(getProp(b, "DealerPrice")));
+      displayProducts.sort((a,b) => getDisplayPrice(a, isPromoter) - getDisplayPrice(b, isPromoter));
     } else {
-      displayProducts.sort((a,b) => getNum(getProp(b, "DealerPrice")) - getNum(getProp(a, "DealerPrice")));
+      displayProducts.sort((a,b) => getDisplayPrice(b, isPromoter) - getDisplayPrice(a, isPromoter));
     }
 
     mainContent = (
@@ -1621,10 +1627,12 @@ export function ProductDetailModal(props) {
     setLinkCopied(false);
   }, [activeVariantCode]);
 
+  const isPromoter = Boolean((globalProps && globalProps.isPromoter) || isPromoterUser(user));
   const productLinkPayload = buildProductSharePayload({
     product,
     activeVariant,
     customerMode: Boolean(globalProps && globalProps.customerMode),
+    isPromoter,
     schemes
   });
 
@@ -1685,8 +1693,8 @@ export function ProductDetailModal(props) {
   }
 
   const mrpVal = getNum(getProp(activeVariant, "MRP"));
-  const dealerVal = getNum(getProp(activeVariant, "DealerPrice"));
-  const hasDiscount = mrpVal > dealerVal && dealerVal > 0;
+  const dealerVal = getDisplayPrice(activeVariant, isPromoter);
+  const hasDiscount = !isPromoter && mrpVal > dealerVal && dealerVal > 0;
   const discountPercent = hasDiscount ? Math.round(((mrpVal - dealerVal) / mrpVal) * 100) : 0;
   
   const handleNextImage = () => setCurrentImgIndex((prev) => (prev + 1) % imagesList.length);
@@ -1820,17 +1828,17 @@ export function ProductDetailModal(props) {
             {!globalProps.customerMode ? (
               <div className="mt-4 bg-gray-50 p-4 rounded-2xl border border-gray-100">
                 <div className="text-xs text-gray-400 font-bold uppercase tracking-wider">
-                  {t('dealer_price', lang)} ({activeVariant.capacity})
+                  {isPromoter ? 'SELLING PRICE (MOP)' : t('dealer_price', lang)} ({activeVariant.capacity})
                 </div>
                 {(() => {
-                  const modalNetRate = !globalProps.customerMode ? getProductNetRate(activeVariant || product, schemes) : null;
+                  const modalNetRate = (!globalProps.customerMode && !isPromoter) ? getProductNetRate(activeVariant || product, schemes) : null;
                   return (
                     <div className="flex items-baseline flex-wrap gap-2.5 mt-1">
                       {/* Highlighted DP */}
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-xs font-black text-blue-900/60 uppercase">DP:</span>
+                        <span className="text-xs font-black text-blue-900/60 uppercase">{isPromoter ? 'MOP:' : 'DP:'}</span>
                         <span className={`text-3xl font-black ${isOutOfStock ? 'text-gray-400 line-through' : 'text-blue-950'}`}>
-                          ₹{dealerVal}
+                          {dealerVal > 0 ? `₹${dealerVal}` : (isPromoter ? 'MOP Not Set' : '₹0')}
                         </span>
                       </div>
 
@@ -1858,7 +1866,7 @@ export function ProductDetailModal(props) {
 
                 {/* ⚡ EFFECTIVE NET RATE CALLOUT IN MODAL */}
                 {(() => {
-                  const modalNetRate = !globalProps.customerMode ? getProductNetRate(activeVariant || product, schemes) : null;
+                  const modalNetRate = (!globalProps.customerMode && !isPromoter) ? getProductNetRate(activeVariant || product, schemes) : null;
                   if (!modalNetRate || isOutOfStock) return null;
                   return (
                     <div className="mt-3 bg-emerald-50 border-2 border-emerald-300 rounded-xl p-3 flex flex-col gap-1.5 shadow-xs">
