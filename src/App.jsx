@@ -203,17 +203,26 @@ function LoginScreen(props) {
       }).catch(() => null);
 
     Promise.all([
-      safeJsonPost(PROMOTER_API_URL, { action: "verifyPromoterByPhone", phone: phone }),
-      safeJsonPost(API_URL, { action: "verifyDealer", phone: phone })
-    ]).then(([promRes, dealerRes]) => {
-      if (promRes && promRes.success && promRes.isPromoter) {
-        completeLogin(promRes);
-      } else if (dealerRes && dealerRes.success) {
+      safeJsonPost(API_URL, { action: "verifyDealer", phone: phone }),
+      safeJsonPost(PROMOTER_API_URL, { action: "verifyPromoterByPhone", phone: phone })
+    ]).then(([dealerRes, promRes]) => {
+      const isValidDealer = Boolean(dealerRes && dealerRes.success === true && !dealerRes.isPromoter && dealerRes.shopName);
+      const isValidPromoter = Boolean(
+        (promRes && promRes.success === true && promRes.isPromoter === true && (promRes.promoterName || promRes.empId)) ||
+        (dealerRes && dealerRes.success === true && dealerRes.isPromoter === true && (dealerRes.promoterName || dealerRes.shopName))
+      );
+
+      if (isValidDealer) {
         completeLogin(dealerRes);
-      } else if (promRes && promRes.success) {
-        completeLogin(promRes);
+      } else if (isValidPromoter) {
+        completeLogin((promRes && promRes.isPromoter) ? promRes : dealerRes);
       } else {
-        completeLogin(dealerRes || promRes || { success: false, message: t('invalid_number', lang) });
+        const errRes = (dealerRes && dealerRes.success === false)
+          ? dealerRes
+          : (promRes && promRes.success === false)
+          ? promRes
+          : { success: false, message: dealerRes === null ? "Backend permission/sync error. Please check GAS deployment." : t('invalid_number', lang) };
+        completeLogin(errRes);
       }
     }).catch(() => {
       setLoading(false);
@@ -319,7 +328,13 @@ function MainApp() {
   const [user, setUser] = useState(() => {
     try {
       const savedUser = localStorage.getItem("yashDealerSession");
-      return savedUser ? JSON.parse(savedUser) : null;
+      if (!savedUser) return null;
+      const parsed = JSON.parse(savedUser);
+      if (parsed && parsed.shopName === "Promoter" && !parsed.promoterName && !parsed.empId) {
+        localStorage.removeItem("yashDealerSession");
+        return null;
+      }
+      return parsed;
     } catch (e) {
       return null;
     }

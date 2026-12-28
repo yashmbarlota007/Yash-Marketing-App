@@ -1,7 +1,7 @@
 // Yash Marketing Service Worker & PWA Controller
 importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 
-const CACHE_NAME = 'ym-pwa-v9.11';
+const CACHE_NAME = 'ym-pwa-v9.12';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
