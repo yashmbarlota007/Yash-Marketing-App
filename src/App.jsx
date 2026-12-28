@@ -192,24 +192,29 @@ function LoginScreen(props) {
       }
     };
 
-    fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: "verifyDealer", phone: phone }),
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-    }).then(r => r.json()).then(function(res) {
-      if (res && res.success) {
-        completeLogin(res);
-        return;
-      }
-      // Fallback: check Staff Master via PROMOTER_API_URL if Dealer GAS has not synced yet
-      return fetch(PROMOTER_API_URL, {
+    const safeJsonPost = (targetUrl, bodyObj) =>
+      fetch(targetUrl, {
         method: 'POST',
-        body: JSON.stringify({ action: "verifyPromoterByPhone", phone: phone }),
+        body: JSON.stringify(bodyObj),
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-      }).then(r2 => r2.json()).then(function(pRes) {
-        if (pRes && pRes.success) completeLogin(pRes);
-        else completeLogin(res);
-      }).catch(() => completeLogin(res));
+      }).then(async (r) => {
+        const txt = await r.text();
+        try { return JSON.parse(txt); } catch (_) { return null; }
+      }).catch(() => null);
+
+    Promise.all([
+      safeJsonPost(PROMOTER_API_URL, { action: "verifyPromoterByPhone", phone: phone }),
+      safeJsonPost(API_URL, { action: "verifyDealer", phone: phone })
+    ]).then(([promRes, dealerRes]) => {
+      if (promRes && promRes.success && promRes.isPromoter) {
+        completeLogin(promRes);
+      } else if (dealerRes && dealerRes.success) {
+        completeLogin(dealerRes);
+      } else if (promRes && promRes.success) {
+        completeLogin(promRes);
+      } else {
+        completeLogin(dealerRes || promRes || { success: false, message: t('invalid_number', lang) });
+      }
     }).catch(() => {
       setLoading(false);
       alert("Network Error during Login.");

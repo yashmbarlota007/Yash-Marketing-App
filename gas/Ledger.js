@@ -2,117 +2,18 @@
 // 🎯 DEALER TARGETS MANAGEMENT SYSTEM (6-MONTH AVG + 20% GROWTH)
 // =====================================================================
 
-function findPromoterInStaffSheets_(targetPhoneClean) {
-  if (!targetPhoneClean || targetPhoneClean.length !== 10) return null;
-  var staffSpreadsheetIds = [
-    null, // active spreadsheet first
-    "1ZpvENHxTp_4_QEfc0IUzU5RJL-ZiwxmfxZNM178U7AA", // Attendance spreadsheet
-    "1aWuHrdbwVkasyCHgt6z55X7Ob5S0tt127UZ1dKKCiL4", // Market Visit / Promoter spreadsheet
-    "1np1XfpYjqXcbbNwT7_Q3XzmxxGrcYKacXQV04p1ilYw"  // Task / CRM staff spreadsheet
-  ];
-  var sheetNames = ["Staff Master", "Staff_Master", "staff master", "Staff"];
-
-  for (var sIdx = 0; sIdx < staffSpreadsheetIds.length; sIdx++) {
-    var targetSs = null;
-    try {
-      targetSs = staffSpreadsheetIds[sIdx] ? SpreadsheetApp.openById(staffSpreadsheetIds[sIdx]) : SpreadsheetApp.getActiveSpreadsheet();
-    } catch (eOpen) {
-      targetSs = null;
-    }
-    if (!targetSs) continue;
-
-    for (var nIdx = 0; nIdx < sheetNames.length; nIdx++) {
-      var sh = targetSs.getSheetByName(sheetNames[nIdx]);
-      if (!sh || sh.getLastRow() <= 1) continue;
-
-      var data = sh.getDataRange().getValues();
-      var headers = data[0] || [];
-      var idCol = -1, nameCol = -1, roleCol = -1, phoneCols = [], shopCol = -1;
-
-      for (var c = 0; c < headers.length; c++) {
-        var h = String(headers[c] || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-        if (!h) continue;
-        if (idCol === -1 && (h === "employeeid" || h === "empid" || h === "id")) idCol = c;
-        else if (nameCol === -1 && (h === "name" || h === "staffname" || h === "employeename" || h === "promotername")) nameCol = c;
-        else if (roleCol === -1 && (h === "role" || h === "designation")) roleCol = c;
-        else if (h.indexOf("phone") > -1 || h.indexOf("mobile") > -1 || h.indexOf("contact") > -1 || h.indexOf("whatsapp") > -1) {
-          phoneCols.push(c);
-        } else if (shopCol === -1 && (h === "assignedshop" || h === "shopname" || h === "shop" || h === "dealername" || h === "dealer" || h === "outlet" || h === "areas" || h === "area")) {
-          shopCol = c;
-        }
-      }
-
-      if (idCol === -1) idCol = 0;
-      if (nameCol === -1) nameCol = 1;
-      if (roleCol === -1) roleCol = 5;
-
-      for (var r = 1; r < data.length; r++) {
-        var row = data[r];
-        var rawRole = row[roleCol] ? String(row[roleCol]).trim() : "";
-        if (rawRole.toLowerCase().indexOf("promot") === -1) continue;
-
-        var matched = false;
-        for (var pIdx = 0; pIdx < phoneCols.length; pIdx++) {
-          var pDigits = String(row[phoneCols[pIdx]] || "").replace(/\D/g, "").slice(-10);
-          if (pDigits && pDigits === targetPhoneClean) {
-            matched = true;
-            break;
-          }
-        }
-        // Fallback: scan cells if explicit phone column header was not named Phone/Mobile
-        if (!matched) {
-          for (var cc = 0; cc < row.length; cc++) {
-            var cellStr = String(row[cc] || "").trim();
-            var digits = cellStr.replace(/\D/g, "");
-            if (digits.length >= 10 && digits.length <= 12 && digits.slice(-10) === targetPhoneClean) {
-              matched = true;
-              break;
-            }
-          }
-        }
-
-        if (matched) {
-          var empId = row[idCol] ? String(row[idCol]).trim() : "";
-          var staffName = row[nameCol] ? String(row[nameCol]).trim() : "Promoter";
-          var assignedShop = (shopCol > -1 && row[shopCol]) ? String(row[shopCol]).trim() : "";
-          return {
-            success: true,
-            isPromoter: true,
-            role: "promoter",
-            staffRole: rawRole,
-            empId: empId,
-            promoterName: staffName,
-            assignedShop: assignedShop,
-            shopName: assignedShop || staffName,
-            phone: targetPhoneClean,
-            monthlyTarget: 0,
-            quarterlyTarget: 0,
-            targetStats: null
-          };
-        }
-      }
-    }
-  }
-  return null;
-}
-
 function verifyDealer(phone) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Dealers");
+  if (!sheet) {
+    return { success: false, message: "Dealers sheet not found." };
+  }
+  var data = sheet.getDataRange().getValues();
+
   var targetPhoneClean = phone ? phone.toString().replace(/\D/g, '').slice(-10) : "";
   if (targetPhoneClean === "") {
     return { success: false, message: "Invalid phone number format." };
   }
 
-  // 1. Auto-detect Promoter from Staff / Attendance sheets first
-  try {
-    var promoterMatch = findPromoterInStaffSheets_(targetPhoneClean);
-    if (promoterMatch) return promoterMatch;
-  } catch (pErr) {}
-
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Dealers");
-  if (!sheet) {
-    return { success: false, message: "Number not registered." };
-  }
-  var data = sheet.getDataRange().getValues();
   var headers = data[0] || [];
   var roleCol = -1;
   for (var h = 0; h < headers.length; h++) {
@@ -130,15 +31,15 @@ function verifyDealer(phone) {
       if (sheetPhoneClean === targetPhoneClean) {
         var rowRole = roleCol > -1 && data[i][roleCol] ? String(data[i][roleCol]).trim() : "";
         if (rowRole.toLowerCase().indexOf("promot") > -1) {
-          var pShop = data[i][1] ? String(data[i][1]).trim() : "Promoter";
+          var pName = data[i][1] ? String(data[i][1]).trim() : "Promoter";
           return {
             success: true,
             isPromoter: true,
             role: "promoter",
             staffRole: rowRole,
-            promoterName: pShop,
+            promoterName: pName,
             assignedShop: data[i][2] ? String(data[i][2]).trim() : "",
-            shopName: pShop,
+            shopName: pName,
             phone: targetPhoneClean,
             monthlyTarget: 0,
             quarterlyTarget: 0,
