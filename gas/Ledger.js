@@ -264,21 +264,31 @@ function calculateAndSetupDealerTargets() {
   }
 }
 
+function isLedgerSectionHeaderRow_(row) {
+  if (!row || row.length === 0) return false;
+  var markers = ["ledger:", "ledger :", "ledger name:", "party name:", "account:", "party:"];
+  for (var c = 0; c < Math.min(2, row.length); c++) {
+    var cLow = String(row[c] || "").trim().toLowerCase();
+    if (!cLow) continue;
+    for (var m = 0; m < markers.length; m++) {
+      if (cLow.indexOf(markers[m]) === 0) return true;
+    }
+    if (c === 0 && (cLow.indexOf("ledger:") > -1 || cLow.indexOf("ledger name:") > -1 || cLow.indexOf("party name:") > -1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isMatchingLedgerSection(row, targetShopName, targetPhone) {
   if (!row || row.length === 0) return false;
 
+  if (!isLedgerSectionHeaderRow_(row)) return false;
   var rowStr = "";
   for (var c = 0; c < Math.min(6, row.length); c++) {
     rowStr += " " + String(row[c] || "").trim();
   }
   var rowLower = rowStr.toLowerCase();
-  var hasHeaderMarker = rowLower.indexOf("ledger:") > -1 || 
-                        rowLower.indexOf("ledger :") > -1 || 
-                        rowLower.indexOf("ledger name:") > -1 ||
-                        rowLower.indexOf("party name:") > -1 ||
-                        rowLower.indexOf("account:") > -1 ||
-                        rowLower.indexOf("party:") > -1;
-  if (!hasHeaderMarker) return false;
 
   var sectionText = "";
   var markerIdx = rowLower.indexOf("ledger name:");
@@ -373,14 +383,7 @@ function extractLedgerTransactionsFromSheet(ledgerSheet, targetShopName, targetP
 
     var colA = row[0] ? row[0].toString().trim() : "";
     var isHeaderRow = isMatchingLedgerSection(row, targetShopName, targetPhone);
-    var hasAnyLedgerMarker = false;
-    for (var c = 0; c < Math.min(4, row.length); c++) {
-      var cStr = String(row[c] || "").toLowerCase();
-      if (cStr.indexOf("ledger:") > -1 || cStr.indexOf("ledger :") > -1 || cStr.indexOf("ledger name:") > -1 || cStr.indexOf("party name:") > -1 || cStr.indexOf("account:") > -1 || cStr.indexOf("party:") > -1) {
-        hasAnyLedgerMarker = true;
-        break;
-      }
-    }
+    var hasAnyLedgerMarker = isLedgerSectionHeaderRow_(row);
 
     if (hasAnyLedgerMarker) {
       if (isHeaderRow) {
@@ -410,8 +413,8 @@ function extractLedgerTransactionsFromSheet(ledgerSheet, targetShopName, targetP
       var isDateColANumberOnly = colA !== "" && !isNaN(colA.replace(/,/g, '')) && colA.indexOf('-') === -1;
       if (isDateColANumberOnly) continue;
 
-      var debitVal = parseFloat(row[drIdx] ? row[drIdx].toString().replace(/,/g, '') : "0") || 0;
-      var creditVal = parseFloat(row[crIdx] ? row[crIdx].toString().replace(/,/g, '') : "0") || 0;
+      var debitVal = parseFloat(row[drIdx] ? row[drIdx].toString().replace(/[^0-9.-]/g, '') : "0") || 0;
+      var creditVal = parseFloat(row[crIdx] ? row[crIdx].toString().replace(/[^0-9.-]/g, '') : "0") || 0;
       var vchType = row[vchTypeIdx] ? row[vchTypeIdx].toString().replace(/\n/g, ' ').trim() : "";
       var vchNo = row[vchNoIdx] ? row[vchNoIdx].toString().trim() : "";
 
@@ -606,10 +609,7 @@ function getDealerTargetStats(phone) {
           drIdx = 6;
           continue;
         } else {
-          var hasMarker = false;
-          for (var c = 0; c < Math.min(4, row.length); c++) {
-            if (String(row[c] || "").toLowerCase().indexOf("ledger:") > -1) { hasMarker = true; break; }
-          }
+          var hasMarker = isLedgerSectionHeaderRow_(row);
           if (hasMarker) {
             inTargetSection = false;
             continue;
