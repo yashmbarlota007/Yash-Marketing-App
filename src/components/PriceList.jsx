@@ -200,7 +200,7 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                     const stockVal = getNum(getProp(item, "Stock"));
                     const isAlwaysLive = isAlwaysLiveBrandProduct(item);
                     const isInStock = stockVal > 0 || isAlwaysLive;
-                    const dealerPrice = getNum(getProp(item, "DealerPrice") || item.DealerPrice || item.rate || item.price);
+                    const dealerPrice = getDisplayPrice(item, isPromoter);
                     const mrp = getNum(getProp(item, "MRP") || item.MRP || item.mrp);
                     const image = getSmartImage(item);
                     const currentCartQty = cart[itemCode] ? cart[itemCode].qty : 0;
@@ -286,10 +286,10 @@ export default function PriceList({ products = [], cart = {}, setCart, setView, 
                             ) : (
                               <div>
                                 <div className="font-black text-sm text-blue-950">
-                                  ₹{dealerPrice ? dealerPrice.toLocaleString('en-IN') : 'Contact Store'}
+                                  ₹{dealerPrice ? dealerPrice.toLocaleString('en-IN') : (isPromoter ? 'MOP Not Set' : 'Contact Store')}
                                 </div>
                                 <span className="text-[8px] font-bold text-gray-400 block -mt-0.5">
-                                  Dealer Rate
+                                  {isPromoter ? 'Selling Price (MOP)' : 'Dealer Rate'}
                                 </span>
                               </div>
                             )}

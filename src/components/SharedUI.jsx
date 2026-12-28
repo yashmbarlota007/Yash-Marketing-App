@@ -132,13 +132,20 @@ export function ContactFABs({ view, onWhatsAppClick, onCallClick }) {
   );
 }
 
-export function BottomNav({ view, setView, totalItems, customerMode, lang = 'en' }) {
+export function BottomNav({ view, setView, totalItems, customerMode, isPromoter = false, lang = 'en' }) {
   return (
     <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around items-center pt-2 pb-3 z-50 shadow-[0_-4px_10px_rgba(0,0,0,0.05)]">
       <button onClick={() => setView('catalog')} className={`flex flex-col items-center flex-1 ${view==='catalog'?'text-blue-900':'text-gray-400'}`}>
         <span className="text-xl mb-0.5">🏠</span>
         <span className="text-[10px] font-black">{t('nav_home', lang)}</span>
       </button>
+
+      {isPromoter && (
+        <button onClick={() => setView('myshop')} className={`flex flex-col items-center flex-1 ${view==='myshop'?'text-blue-900':'text-gray-400'}`}>
+          <span className="text-xl mb-0.5">🏪</span>
+          <span className="text-[10px] font-black">{t('nav_my_shop', lang)}</span>
+        </button>
+      )}
 
       <button onClick={() => setView('offers')} className={`flex flex-col items-center flex-1 ${view==='offers'?'text-blue-900':'text-gray-400'}`}>
         <span className="text-xl mb-0.5">🎁</span>
@@ -152,7 +159,7 @@ export function BottomNav({ view, setView, totalItems, customerMode, lang = 'en'
         </button>
       )}
 
-      {!customerMode && (
+      {!customerMode && !isPromoter && (
         <button onClick={() => setView('ledger')} className={`flex flex-col items-center flex-1 ${view==='ledger'?'text-blue-900':'text-gray-400'}`}>
           <span className="text-xl mb-0.5">📖</span>
           <span className="text-[10px] font-black">{t('nav_ledger', lang)}</span>

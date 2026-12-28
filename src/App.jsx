@@ -6,6 +6,7 @@ import PriceList from './components/PriceList';
 import { Cart } from './components/Cart';
 import OffersView, { CAMPAIGN_HERO_IMAGES } from './components/Offers';
 import { LedgerView, OrdersHistoryView } from './components/Ledger';
+import { MyShop } from './components/MyShop';
 import ReplacementsView from './components/Replacements';
 import { BottomNav, ContactFABs, LanguageBar } from './components/SharedUI';
 
@@ -143,24 +144,27 @@ function LoginScreen(props) {
     if (phone.length < 10) return alert(t('enter_10_digit', lang));
     setLoading(true);
     
-    fetch(API_URL, {
-      method: 'POST',
-      body: JSON.stringify({ action: "verifyDealer", phone: phone }),
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
-    }).then(r => r.json()).then(function(res) {
+    const completeLogin = function(res) {
       setLoading(false);
       if (res && res.success) {
-        const rawM = Number(res.monthlyTarget) || 0;
-        const finalM = rawM > 0 ? Math.max(15000, rawM) : 15000;
-        const rawQ = Number(res.quarterlyTarget) || 0;
-        const finalQ = rawQ > 0 ? Math.max(45000, rawQ) : (finalM * 3);
+        const isPromoter = Boolean(res.isPromoter || String(res.role || '').toLowerCase().includes('promot'));
+        const rawM = isPromoter ? 0 : (Number(res.monthlyTarget) || 0);
+        const finalM = isPromoter ? 0 : (rawM > 0 ? Math.max(15000, rawM) : 15000);
+        const rawQ = isPromoter ? 0 : (Number(res.quarterlyTarget) || 0);
+        const finalQ = isPromoter ? 0 : (rawQ > 0 ? Math.max(45000, rawQ) : (finalM * 3));
 
         var dealerData = { 
           phone: phone, 
-          shopName: res.shopName,
+          shopName: res.shopName || res.promoterName || 'Promoter',
+          isPromoter: isPromoter,
+          role: isPromoter ? 'promoter' : 'dealer',
+          staffRole: res.staffRole || '',
+          empId: res.empId || '',
+          promoterName: res.promoterName || '',
+          assignedShop: res.assignedShop || '',
           monthlyTarget: finalM,
           quarterlyTarget: finalQ,
-          targetStats: res.targetStats ? {
+          targetStats: (!isPromoter && res.targetStats) ? {
             ...res.targetStats,
             monthlyTarget: finalM,
             quarterlyTarget: finalQ,
@@ -186,6 +190,26 @@ function LoginScreen(props) {
       } else {
         alert((res && res.message) ? res.message : t('invalid_number', lang));
       }
+    };
+
+    fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: "verifyDealer", phone: phone }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+    }).then(r => r.json()).then(function(res) {
+      if (res && res.success) {
+        completeLogin(res);
+        return;
+      }
+      // Fallback: check Staff Master via PROMOTER_API_URL if Dealer GAS has not synced yet
+      return fetch(PROMOTER_API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: "verifyPromoterByPhone", phone: phone }),
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+      }).then(r2 => r2.json()).then(function(pRes) {
+        if (pRes && pRes.success) completeLogin(pRes);
+        else completeLogin(res);
+      }).catch(() => completeLogin(res));
     }).catch(() => {
       setLoading(false);
       alert("Network Error during Login.");
@@ -362,8 +386,10 @@ function MainApp() {
   }, [user?.phone]);
 
   // 🎯 Auto-fetch and sync dealer target vs achievement with Strict Genuine Sales Filter
+  const isPromoter = isPromoterUser(user);
+
   useEffect(() => {
-    if (!user || !user.phone) return;
+    if (!user || !user.phone || isPromoter) return;
 
     Promise.all([
       fetch(API_URL, {
@@ -523,6 +549,8 @@ function MainApp() {
   }, []);
 
   const handleSetView = (newView) => {
+    if (isPromoter && newView === 'ledger') newView = 'catalog';
+    if (!isPromoter && newView === 'myshop') newView = 'catalog';
     if (newView !== view) {
       window.history.pushState({ page: newView }, '');
       setView(newView);
@@ -801,7 +829,7 @@ function MainApp() {
     } catch(e) {}
   };
 
-  const globalProps = { logSpyData, customerMode, triggerCelebrationModal };
+  const globalProps = { logSpyData, customerMode, isPromoter, triggerCelebrationModal };
 
   const callAPI = async function(payload) {
     try {
@@ -1068,7 +1096,7 @@ function MainApp() {
   const totalItems = cartItems.reduce((a, b) => a + (getNum(b.qty) || 0), 0);
   
   const totalAmount = cartItems.reduce((a, b) => {
-    const itemPrice = getNum(getProp(b, "DealerPrice") || b.DealerPrice || b.rate || b.price);
+    const itemPrice = getDisplayPrice(b, isPromoter);
     return a + (itemPrice * (getNum(b.qty) || 0));
   }, 0) - (function(){
     let nQty = 0, pQty = 0, nPrice = 0, pPrice = 0;
@@ -1080,7 +1108,7 @@ function MainApp() {
     });
     let combos = Math.min(nQty, pQty);
     let stPrice = nPrice + pPrice;
-    return (combos > 0 && stPrice > 400) ? (stPrice - 400) * combos : 0;
+    return (!isPromoter && combos > 0 && stPrice > 400) ? (stPrice - 400) * combos : 0;
   })();
 
   return (
@@ -1144,14 +1172,20 @@ function MainApp() {
             <span>📋</span> {t('price_list', lang) || 'Price List'}
           </button>
 
-          <button onClick={() => {
-            const m = !customerMode;
-            setCustomerMode(m);
-            if (m && (view === "ledger" || view === "orders" || view === "replacements" || view === "pricelist")) handleSetView("catalog");
-            logSpyData(m ? "Enabled Customer Mode" : "Disabled Customer Mode");
-          }} className={`text-[10px] font-black px-2.5 py-2 rounded-lg transition-colors shadow-sm ${customerMode ? 'bg-green-600 text-white' : 'bg-blue-800 text-blue-100'}`}>
-            {customerMode ? `👥 ${t('customer_mode', lang)}` : `💼 ${t('dealer_mode', lang)}`}
-          </button>
+          {isPromoter ? (
+            <span className="text-[10px] font-black px-2.5 py-2 rounded-lg bg-amber-400 text-slate-950 shadow-sm">
+              🎯 PROMOTER
+            </span>
+          ) : (
+            <button onClick={() => {
+              const m = !customerMode;
+              setCustomerMode(m);
+              if (m && (view === "ledger" || view === "orders" || view === "replacements" || view === "pricelist")) handleSetView("catalog");
+              logSpyData(m ? "Enabled Customer Mode" : "Disabled Customer Mode");
+            }} className={`text-[10px] font-black px-2.5 py-2 rounded-lg transition-colors shadow-sm ${customerMode ? 'bg-green-600 text-white' : 'bg-blue-800 text-blue-100'}`}>
+              {customerMode ? `👥 ${t('customer_mode', lang)}` : `💼 ${t('dealer_mode', lang)}`}
+            </button>
+          )}
           
           <button onClick={handleLogout} className="text-white text-[10px] font-bold bg-red-600 px-2 py-2 rounded-lg shadow-sm">
             {t('logout', lang)}
@@ -1186,7 +1220,11 @@ function MainApp() {
           <ErrorBoundary componentName="Offers" lang={lang} onReset={() => handleSetView("catalog")}>
             <OffersView user={user} products={products} setProducts={setProducts} cart={cart} setCart={setCart} setView={handleSetView} schemes={schemes} globalProps={globalProps} lang={lang} />
           </ErrorBoundary>
-        ) : view === "ledger" ? (
+        ) : view === "myshop" && isPromoter ? (
+          <ErrorBoundary componentName="MyShop" lang={lang} onReset={() => handleSetView("catalog")}>
+            <MyShop user={user} products={products} setView={handleSetView} lang={lang} />
+          </ErrorBoundary>
+        ) : view === "ledger" && !isPromoter ? (
           <ErrorBoundary componentName="Ledger" lang={lang} onReset={() => handleSetView("catalog")}>
             <LedgerView user={user} callAPI={callAPI} globalProps={globalProps} lang={lang} />
           </ErrorBoundary>
@@ -1302,7 +1340,7 @@ function MainApp() {
         onWhatsAppClick={() => logSpyData("Contact Support (WhatsApp)", "Clicked WhatsApp Floating Button")} 
         onCallClick={() => logSpyData("Contact Support (Call)", "Clicked Phone Call Floating Button")} 
       />
-      <BottomNav view={view} setView={handleSetView} totalItems={totalItems} customerMode={customerMode} lang={lang} />
+      <BottomNav view={view} setView={handleSetView} totalItems={totalItems} customerMode={customerMode} isPromoter={isPromoter} lang={lang} />
 
       {(view === "catalog" || view === "offers") && totalItems > 0 && !customerMode && (
         <div className="fixed bottom-[80px] left-4 right-4 max-w-md mx-auto bg-green-600 text-white rounded-2xl shadow-2xl p-4 flex justify-between items-center z-30 opacity-95">
