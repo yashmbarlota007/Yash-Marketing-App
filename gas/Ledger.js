@@ -183,7 +183,7 @@ function calculateAndSetupDealerTargets() {
               if (dateIdx > -1 && oRow[dateIdx] instanceof Date) {
                 ordDate = oRow[dateIdx];
               } else if (dateIdx > -1 && oRow[dateIdx]) {
-                var ds = oRow[dateIdx].toString();
+                var ds = oRow[dateIdx].toString().trim().split(/\s+/)[0].replace(/\//g, '-');
                 if (ds.includes('-')) {
                   var dp = ds.split('-');
                   if (dp[0].length === 4) ordDate = new Date(ds);

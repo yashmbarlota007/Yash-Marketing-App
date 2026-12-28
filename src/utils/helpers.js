@@ -720,6 +720,29 @@ if (typeof window !== 'undefined') {
   };
 }
 
+function parseFlexibleDate(raw) {
+  if (!raw) return null;
+  if (raw instanceof Date) return isNaN(raw.getTime()) ? null : raw;
+  var datePart = String(raw).trim().split(/\s+/)[0].replace(/\//g, '-');
+  if (!datePart) return null;
+  var sp = datePart.split('-');
+  if (sp.length === 3) {
+    if (sp[0].length === 4) {
+      var dIso = new Date(sp[0] + '-' + sp[1] + '-' + sp[2]);
+      return isNaN(dIso.getTime()) ? null : dIso;
+    }
+    var yr = sp[2].length === 2 ? ('20' + sp[2]) : sp[2];
+    if (/^\d{1,2}$/.test(sp[0]) && /^\d{1,2}$/.test(sp[1]) && /^\d{4}$/.test(yr)) {
+      var dmy = new Date(Number(yr), Number(sp[1]) - 1, Number(sp[0]));
+      return isNaN(dmy.getTime()) ? null : dmy;
+    }
+    var dGen = new Date(datePart);
+    return isNaN(dGen.getTime()) ? null : dGen;
+  }
+  var fallback = new Date(raw);
+  return isNaN(fallback.getTime()) ? null : fallback;
+}
+
 // 🎯 STRICT GENUINE SALES CALCULATION (FILTER OUT CHEQUE BOUNCES & BANK CHARGES)
 export function calculateGenuineSales(ledgerData, appOrders = []) {
   var now = new Date();
@@ -760,18 +783,7 @@ export function calculateGenuineSales(ledgerData, appOrders = []) {
 
   if (Array.isArray(ledgerData)) {
     ledgerData.forEach(function(e) {
-      var txDate = null;
-      if (e.date) {
-        if (e.date instanceof Date) {
-          txDate = e.date;
-        } else if (typeof e.date === 'string' && e.date.includes('-')) {
-          var p = e.date.split('-');
-          if (p.length === 3) {
-            if (p[0].length === 4) txDate = new Date(e.date);
-            else txDate = new Date(p[2] + '-' + p[1] + '-' + p[0]);
-          }
-        }
-      }
+      var txDate = parseFlexibleDate(e.date);
 
       if (!txDate || isNaN(txDate.getTime())) return;
 
@@ -862,17 +874,7 @@ export function calculateGenuineSales(ledgerData, appOrders = []) {
       var oAmt = parseFloat(String(o.totalValue || o.finalAmount || o.amount || 0).replace(/,/g, '')) || 0;
       if (oAmt <= 0) return;
 
-      var ordDate = null;
-      if (o.date) {
-        if (o.date instanceof Date) ordDate = o.date;
-        else if (typeof o.date === 'string' && o.date.includes('-')) {
-          var sp = o.date.split('-');
-          if (sp.length === 3) {
-            if (sp[0].length === 4) ordDate = new Date(o.date);
-            else ordDate = new Date(sp[2] + '-' + sp[1] + '-' + sp[0]);
-          }
-        }
-      }
+      var ordDate = parseFlexibleDate(o.date);
       if (ordDate && !isNaN(ordDate.getTime())) {
         var appOrderEntry = {
           date: typeof o.date === 'string' ? o.date : ordDate.toLocaleDateString('en-GB'),

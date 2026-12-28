@@ -421,35 +421,43 @@ function MainApp() {
         method: 'POST',
         body: JSON.stringify({ action: "getLedger", phone: user.phone }),
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+      }).then(r => r.json()).catch(() => null),
+      fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({ action: "getDealerOrders", phone: user.phone }),
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }
       }).then(r => r.json()).catch(() => null)
-    ]).then(([statsRes, ledgerRes]) => {
+    ]).then(([statsRes, ledgerRes, ordersRes]) => {
       if (statsRes && statsRes.success) {
         let stats = { ...statsRes };
-        // Apply strict genuine sales filter: exclude Cheque Bounces, Bank entries, Charges, Penalties
-        if (ledgerRes && ledgerRes.success && Array.isArray(ledgerRes.data)) {
-          const genuine = calculateGenuineSales(ledgerRes.data);
-          stats.monthlyAchieved = genuine.monthlyAchieved;
-          stats.quarterlyAchieved = genuine.quarterlyAchieved;
-          stats.monthlyBills = genuine.monthlyBills || [];
-          stats.quarterlyBills = genuine.quarterlyBills || [];
-          stats.quarterMonths = genuine.quarterMonths || [];
+        const ledgerList = (ledgerRes && ledgerRes.success && Array.isArray(ledgerRes.data)) ? ledgerRes.data : [];
+        const ordersList = (ordersRes && ordersRes.success && Array.isArray(ordersRes.data)) ? ordersRes.data : [];
+        const genuine = calculateGenuineSales(ledgerList, ordersList);
 
-          const rawM = Number(stats.monthlyTarget) || 0;
-          const mTarget = rawM > 0 ? Math.max(15000, rawM) : 15000;
-          const rawQ = Number(stats.quarterlyTarget) || 0;
-          const qTarget = rawQ > 0 ? Math.max(45000, rawQ) : (mTarget * 3);
+        const finalMonthly = Math.max(Number(statsRes.monthlyAchieved) || 0, genuine.monthlyAchieved);
+        const finalQuarterly = Math.max(Number(statsRes.quarterlyAchieved) || 0, genuine.quarterlyAchieved);
 
-          stats.monthlyTarget = mTarget;
-          stats.quarterlyTarget = qTarget;
+        stats.monthlyAchieved = finalMonthly;
+        stats.quarterlyAchieved = finalQuarterly;
+        stats.monthlyBills = genuine.monthlyBills || [];
+        stats.quarterlyBills = genuine.quarterlyBills || [];
+        stats.quarterMonths = genuine.quarterMonths || [];
 
-          stats.monthlyPercent = mTarget > 0 ? Math.min(200, Math.round((genuine.monthlyAchieved / mTarget) * 100)) : 0;
-          stats.quarterlyPercent = qTarget > 0 ? Math.min(200, Math.round((genuine.quarterlyAchieved / qTarget) * 100)) : 0;
-          stats.monthlyUnlocked = mTarget > 0 && genuine.monthlyAchieved >= mTarget;
-          stats.quarterlyUnlocked = qTarget > 0 && genuine.quarterlyAchieved >= qTarget;
-          stats.targetDiscountPercent = 0;
-          stats.remainingForMonthly = Math.max(0, mTarget - genuine.monthlyAchieved);
-          stats.remainingForQuarterly = Math.max(0, qTarget - genuine.quarterlyAchieved);
-        }
+        const rawM = Number(stats.monthlyTarget) || 0;
+        const mTarget = rawM > 0 ? Math.max(15000, rawM) : 15000;
+        const rawQ = Number(stats.quarterlyTarget) || 0;
+        const qTarget = rawQ > 0 ? Math.max(45000, rawQ) : (mTarget * 3);
+
+        stats.monthlyTarget = mTarget;
+        stats.quarterlyTarget = qTarget;
+        stats.monthlyPercent = mTarget > 0 ? Math.min(200, Math.round((finalMonthly / mTarget) * 100)) : 0;
+        stats.quarterlyPercent = qTarget > 0 ? Math.min(200, Math.round((finalQuarterly / qTarget) * 100)) : 0;
+        stats.monthlyUnlocked = mTarget > 0 && finalMonthly >= mTarget;
+        stats.quarterlyUnlocked = qTarget > 0 && finalQuarterly >= qTarget;
+        stats.targetDiscountPercent = 0;
+        stats.remainingForMonthly = Math.max(0, mTarget - finalMonthly);
+        stats.remainingForQuarterly = Math.max(0, qTarget - finalQuarterly);
+
         setTargetStats(stats);
         try { localStorage.setItem("yashDealerTargetStats", JSON.stringify(stats)); } catch(e) {}
       }
