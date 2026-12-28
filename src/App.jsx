@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { API_URL, LOGO_URL, cacheBypass, getNum, getProp, getSmartImage, calculateSchemeProgress, triggerCelebration, logAppError, roundToNine, calculateGenuineSales, getProductNetRate, normalizeSchemes } from './utils/helpers';
+import { API_URL, PROMOTER_API_URL, LOGO_URL, cacheBypass, getNum, getProp, getSmartImage, getDisplayPrice, isPromoterUser, calculateSchemeProgress, triggerCelebration, logAppError, roundToNine, calculateGenuineSales, getProductNetRate, normalizeSchemes } from './utils/helpers';
 import { LANGUAGES, t, translateReward } from './utils/translations';
 import { Catalog } from './components/Catalog';
 import PriceList from './components/PriceList';

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { getProp, getNum, getSmartImage, getProductNetRate, isAlwaysLiveBrandProduct } from '../utils/helpers';
+import { getProp, getNum, getSmartImage, getProductNetRate, isAlwaysLiveBrandProduct , getDisplayPrice, isPromoterUser } from '../utils/helpers' ;
 import { t } from '../utils/translations';
 
 export default function PriceList({ products = [], cart = {}, setCart, setView, user = {}, globalProps = {}, lang = 'en', schemes = [] }) {
