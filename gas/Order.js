@@ -253,6 +253,12 @@ function saveOrder(order) {
             break;
           }
         }
+        if (dealerArea === "N/A" && order.shopName && dealersData[d][1]) {
+          var dShopNorm = dealersData[d][1].toString().trim().toLowerCase();
+          if (dShopNorm === order.shopName.toString().trim().toLowerCase()) {
+            dealerArea = dealersData[d][2] ? dealersData[d][2].toString().trim() : "N/A";
+          }
+        }
       }
     }
   } catch(e) {}
@@ -455,6 +461,7 @@ function saveOrder(order) {
   }
 
   msg += "*Order ID:* " + orderId + "\n" +
+  (order.isPromoter || order.promoterName ? "*Ordered By (Promoter):* " + (order.promoterName || order.shopName) + (order.empId ? " (" + order.empId + ")" : "") + " [Warehouse Dispatch]\n" : "") +
   "*Shop Name:* " + order.shopName + "\n" +
   "*Area:* " + dealerArea + "\n" +
   "*Items & Pricing Blueprint:*" + formattedItems + "\n" +
