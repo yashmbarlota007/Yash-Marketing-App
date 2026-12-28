@@ -44,6 +44,7 @@ export const translations = {
 
     // Bottom Nav
     nav_home: "Home",
+    nav_my_shop: "My Shop",
     nav_offers: "Offers",
     nav_orders: "Orders",
     nav_ledger: "Ledger",
@@ -294,6 +295,7 @@ export const translations = {
 
     // Bottom Nav
     nav_home: "होम",
+    nav_my_shop: "मेरी दुकान",
     nav_offers: "ऑफ़र्स",
     nav_orders: "ऑर्डर्स",
     nav_ledger: "खाताबही",
@@ -540,6 +542,7 @@ export const translations = {
 
     // Bottom Nav
     nav_home: "मुख्यपृष्ठ",
+    nav_my_shop: "माझे दुकान",
     nav_offers: "ऑफर्स",
     nav_orders: "ऑर्डर्स",
     nav_ledger: "खातावही",

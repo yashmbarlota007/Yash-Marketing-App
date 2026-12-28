@@ -2,6 +2,8 @@ export const cacheBypass = "?v=" + new Date().getTime();
 
 export const API_URL = "https://script.google.com/macros/s/AKfycbw_HtJl9dqW4J4OnjMZkDTM98nKmuvcwfnh7vnoBKWJGdlB2afWqKRi2nn19AgVkm1t8A/exec";
 
+export const PROMOTER_API_URL = "https://script.google.com/macros/s/AKfycbxEqsfxcoZR0lp6X4TFfmZNgTwV1NL1bU7T5nUzL6CeraBSWgtbdBAMXBtigRSDy4nj/exec";
+
 export const LOGO_URL = "https://drive.google.com/thumbnail?id=1paGW1Y6o4k9MH-z_VUpH4G6yRPwhc03t&sz=w500";
 
 export const PHONEPE_QR_URL = "https://drive.google.com/thumbnail?id=1LIuWXaMd_oNT-zT_ESFtYv5uQ37zUxsi&sz=w1000";
@@ -11,6 +13,27 @@ export const UPI_NUMBER = "9422928031";
 
 // 🎯 BULK DISCOUNT SLABS (DEFAULT WHOLESALE TIERS)
 export const DEFAULT_DISCOUNTS = []; 
+
+/**
+ * Returns true if the logged-in user session belongs to a Sales Promoter.
+ */
+export function isPromoterUser(user) {
+  if (!user || typeof user !== "object") return false;
+  if (user.isPromoter === true) return true;
+  const r = String(user.role || user.staffRole || "").toLowerCase();
+  return r.includes("promot");
+}
+
+/**
+ * Returns Selling Price (MOP) for Promoters and DealerPrice for Dealers.
+ */
+export function getDisplayPrice(product, isPromoter = false) {
+  if (!product) return 0;
+  if (isPromoter) {
+    return getNum(getProp(product, "MOP") || product.MOP || product.mop);
+  }
+  return getNum(getProp(product, "DealerPrice") || product.DealerPrice || product.rate || product.price);
+}
 
 export const getNum = (val) => {
   if (val === undefined || val === null || val === "") return 0;

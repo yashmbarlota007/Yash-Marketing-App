@@ -1,4 +1,4 @@
-import { getNum, getProp, getSmartImage, getProductSchemes, getProductNetRate, isAlwaysLiveBrandProduct } from './helpers';
+import { getNum, getProp, getSmartImage, getProductSchemes, getProductNetRate, getDisplayPrice, isAlwaysLiveBrandProduct } from './helpers';
 
 const APP_ORIGIN = 'https://yash-marketing-app.vercel.app';
 const JSPDF_CDNS = [
@@ -67,19 +67,23 @@ export function buildProductSharePayload({
   product,
   activeVariant,
   customerMode = false,
+  isPromoter = false,
   schemes = []
 } = {}) {
   const target = activeVariant || product || {};
   const prodName = String(getProp(product || target, 'ProductName') || getProp(target, 'ProductName') || 'Product').trim();
   const itemCode = String(getProp(target, 'ItemCode') || '').trim();
   const itemCat = String(getProp(target, 'Type') || getProp(target, 'Category') || '').trim();
-  const dp = getNum(getProp(target, 'DealerPrice') || target.DealerPrice || target.rate || target.price);
+  const dp = isPromoter ? 0 : getNum(getProp(target, 'DealerPrice') || target.DealerPrice || target.rate || target.price);
+  const mop = getDisplayPrice(target, true);
   const mrp = getNum(getProp(target, 'MRP') || target.MRP);
-  const netRateInfo = !customerMode ? getProductNetRate(target, schemes) : null;
+  const netRateInfo = (!customerMode && !isPromoter) ? getProductNetRate(target, schemes) : null;
   const appUrl = buildAppDeepLink({ category: itemCat, itemCode, productName: prodName });
 
   const lines = [`🔥 *${prodName}*`];
-  if (!customerMode && dp > 0) {
+  if (isPromoter) {
+    if (mop > 0) lines.push(`🏷️ Selling Price (MOP): ₹${mop.toLocaleString('en-IN')}`);
+  } else if (!customerMode && dp > 0) {
     let priceLine = `💰 Dealer Price: ₹${dp.toLocaleString('en-IN')}`;
     if (netRateInfo && netRateInfo.netPrice && netRateInfo.netPrice < dp) {
       priceLine += ` (Net: ₹${netRateInfo.netPrice.toLocaleString('en-IN')})`;
@@ -210,6 +214,7 @@ export async function generateCatalogPdfBlob({
   productsList = [],
   user = null,
   customerMode = false,
+  isPromoter = false,
   categoryName = '',
   schemes = [],
   activeVariants = {}
@@ -252,7 +257,7 @@ export async function generateCatalogPdfBlob({
   ]).catch(() => [null]);
 
   const dateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-  const headerSubtitle = customerMode ? 'Product Showcase Catalog' : 'Authorized Wholesale Dealer Catalog';
+  const headerSubtitle = isPromoter ? 'Selling Price (MOP) Catalog' : customerMode ? 'Product Showcase Catalog' : 'Authorized Wholesale Dealer Catalog';
   const shopInfo = user && user.shopName ? pdfSafeText(`${user.shopName}${user.phone ? ' | ' + user.phone : ''}`) : 'Yash Marketing B2B Portal';
 
   const drawPageHeader = () => {
@@ -332,7 +337,8 @@ export async function generateCatalogPdfBlob({
     const itemType = String(getProp(v, 'Type') || getProp(v, 'Category') || categoryName || '').trim();
     const itemCode = String(getProp(v, 'ItemCode') || baseCode || '').trim();
     const mrpVal = getNum(getProp(v, 'MRP'));
-    const dealerVal = getNum(getProp(v, 'DealerPrice'));
+    const dealerVal = isPromoter ? 0 : getNum(getProp(v, 'DealerPrice'));
+    const mopVal = getDisplayPrice(v, true);
     const stockVal = getNum(getProp(v, 'Stock'));
     const isAlwaysLive = isAlwaysLiveBrandProduct(v);
     const stockText = stockVal > 0 ? `In Stock (${stockVal})` : isAlwaysLive ? 'Available On Order' : 'Out of Stock';
@@ -431,7 +437,18 @@ export async function generateCatalogPdfBlob({
 
     // Right column: Pricing & "VIEW IN APP" button
     const rightColX = pageW - margin - 45;
-    if (!customerMode) {
+    if (isPromoter) {
+      if (mopVal > 0) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(21, 128, 61);
+        doc.text('SELLING PRICE (MOP)', rightColX + 42, y + 7, { align: 'right' });
+        doc.setFontSize(12); doc.setTextColor(15, 23, 42);
+        doc.text(`Rs. ${mopVal.toLocaleString('en-IN')}`, rightColX + 42, y + 12.5, { align: 'right' });
+      }
+      if (mrpVal > 0) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(100, 116, 139);
+        doc.text(`MRP: Rs. ${mrpVal.toLocaleString('en-IN')}`, rightColX + 42, y + 17.5, { align: 'right' });
+      }
+    } else if (!customerMode) {
       if (dealerVal > 0) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
@@ -500,6 +517,7 @@ export async function generateSingleProductPdfBlob({
   activeVariant,
   user = null,
   customerMode = false,
+  isPromoter = false,
   schemes = []
 }) {
   const target = activeVariant || product;
@@ -511,6 +529,7 @@ export async function generateSingleProductPdfBlob({
     productsList: [product],
     user,
     customerMode,
+    isPromoter,
     categoryName: itemType,
     schemes,
     activeVariants: {
