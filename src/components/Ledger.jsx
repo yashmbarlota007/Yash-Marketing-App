@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { API_URL } from '../utils/helpers';
+import { API_URL, isPromoterUser } from '../utils/helpers';
 import { t, translateStatus, translateProductName, translatePaymentMode } from '../utils/translations';
 
 // 🚚 ORDER STATUS STEP CALCULATION
@@ -187,6 +187,7 @@ export function OrdersHistoryView(props) {
   var user = props.user;
   var lang = props.lang || 'en';
   var globalProps = props.globalProps || {};
+  const isPromoter = Boolean(globalProps.isPromoter || isPromoterUser(user));
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -264,7 +265,7 @@ export function OrdersHistoryView(props) {
       const cfg = FULFILLMENT_STAGES_CONFIG[idx] || { id: idx, key: 'stage_' + idx, en: 'Stage ' + (idx + 1), hi: 'स्टेज ' + (idx + 1), mr: 'टप्पा ' + (idx + 1), icon: '📌' };
       const stageName = cfg[lang] || cfg.en;
       const isSkipped = mainContent.toLowerCase().includes('skipped') || mainContent.toLowerCase().includes('didn\'t respond');
-      const isHiddenCustomerPhotoStage = cfg.key === 'balance_check';
+      const isHiddenCustomerPhotoStage = cfg.key === 'balance_check' || (isPromoter && cfg.key === 'invoice_photo');
 
       // Extract all URLs (supports multiple comma-separated URLs)
       const stagePhotos = [];
@@ -316,7 +317,7 @@ export function OrdersHistoryView(props) {
     // Also include any photos explicitly mapped from legacy order columns
     const legacyPhotos = [
       { label: t('stock_photo', lang) || 'Stock Photo', url: ord.StockPhoto || ord.stockPhoto, icon: '📦' },
-      { label: t('invoice_photo', lang) || 'Invoice Photo', url: ord.InvoicePhoto || ord.invoicePhoto, icon: '🧾' },
+      ...(isPromoter ? [] : [{ label: t('invoice_photo', lang) || 'Invoice Photo', url: ord.InvoicePhoto || ord.invoicePhoto, icon: '🧾' }]),
       { label: t('box_photo', lang) || 'Box Photo', url: ord.BoxPhoto || ord.boxPhoto, icon: '🎁' },
       { label: t('delivery_proof', lang) || 'Delivery Proof (POD)', url: ord.POD || ord.pod || ord.DeliveryProof, icon: '✅' }
     ];
@@ -647,11 +648,17 @@ export function OrdersHistoryView(props) {
                     <span className="text-base">📦</span>
                     <div className="text-[11px] text-amber-950 font-medium leading-relaxed">
                       <strong>{lang === 'mr' ? 'पॅकिंग व पडताळणी सुरू आहे:' : lang === 'hi' ? 'पैकिंग और सत्यापन जारी है:' : 'Warehouse Verification in Progress:'}</strong>{' '}
-                      {lang === 'mr' 
-                        ? 'ऑर्डर पॅक होताच स्टॉक फोटो, इनव्हॉइस आणि खोक्याचे प्रत्यक्ष फोटो येथे उपलब्ध होतील.' 
-                        : lang === 'hi' 
-                        ? 'ऑर्डर पैक होते ही स्टॉक फोटो, बिल और बॉक्स का फोटो यहाँ स्वतः आ जाएगा।' 
-                        : 'Live stock photo, bill photo, and box packing photos will appear here as soon as completed in warehouse.'}
+                      {isPromoter
+                        ? (lang === 'mr'
+                          ? 'ऑर्डर पॅक होताच स्टॉक फोटो आणि खोक्याचे प्रत्यक्ष फोटो येथे उपलब्ध होतील.'
+                          : lang === 'hi'
+                          ? 'ऑर्डर पैक होते ही स्टॉक फोटो और बॉक्स का फोटो यहाँ स्वतः आ जाएगा।'
+                          : 'Live stock photo and box packing photos will appear here as soon as completed in warehouse.')
+                        : (lang === 'mr' 
+                          ? 'ऑर्डर पॅक होताच स्टॉक फोटो, इनव्हॉइस आणि खोक्याचे प्रत्यक्ष फोटो येथे उपलब्ध होतील.' 
+                          : lang === 'hi' 
+                          ? 'ऑर्डर पैक होते ही स्टॉक फोटो, बिल और बॉक्स का फोटो यहाँ स्वतः आ जाएगा।' 
+                          : 'Live stock photo, bill photo, and box packing photos will appear here as soon as completed in warehouse.')}
                     </div>
                   </div>
                 )}
