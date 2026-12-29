@@ -1619,6 +1619,8 @@ export function ProductDetailModal(props) {
   const [isZoomed, setIsZoomed] = useState(false);
   const [zoomScale, setZoomScale] = useState(1.25);
   const [linkCopied, setLinkCopied] = useState(false);
+  const galleryRef = useRef(null);
+  const zoomTouchStartX = useRef(null);
 
   const activeVariantCode = String(getProp(activeVariant, "ItemCode") || "");
   const currentQty = cart[activeVariantCode] ? cart[activeVariantCode].qty : 0;
@@ -1681,6 +1683,8 @@ export function ProductDetailModal(props) {
       list.push("https://ui-avatars.com/api/?name=Yash+Marketing&background=f3f4f6&color=1e3a8a&size=200&bold=true");
     }
     setImagesList(list);
+    setCurrentImgIndex(0);
+    if (galleryRef.current) galleryRef.current.scrollTo({ left: 0 });
   }, [activeVariant, product]);
 
   const featuresList = [];
@@ -1697,8 +1701,16 @@ export function ProductDetailModal(props) {
   const hasDiscount = !isPromoter && mrpVal > dealerVal && dealerVal > 0;
   const discountPercent = hasDiscount ? Math.round(((mrpVal - dealerVal) / mrpVal) * 100) : 0;
   
-  const handleNextImage = () => setCurrentImgIndex((prev) => (prev + 1) % imagesList.length);
-  const handlePrevImage = () => setCurrentImgIndex((prev) => (prev - 1 + imagesList.length) % imagesList.length);
+  const scrollToImage = (idx) => {
+    if (!imagesList.length) return;
+    const safeIdx = ((idx % imagesList.length) + imagesList.length) % imagesList.length;
+    setCurrentImgIndex(safeIdx);
+    if (galleryRef.current && galleryRef.current.clientWidth) {
+      galleryRef.current.scrollTo({ left: safeIdx * galleryRef.current.clientWidth, behavior: 'smooth' });
+    }
+  };
+  const handleNextImage = () => scrollToImage(currentImgIndex + 1);
+  const handlePrevImage = () => scrollToImage(currentImgIndex - 1);
 
   if (imagesList.length === 0) return null;
 
@@ -1752,19 +1764,36 @@ export function ProductDetailModal(props) {
         </div>
 
         <div className="flex-1 overflow-y-auto no-scrollbar pb-6">
-          <div 
-            className="relative bg-white p-4 flex items-center justify-center border-b border-gray-100 h-80 select-none cursor-zoom-in" 
-            onClick={() => setIsZoomed(true)}
-          >
-            <img 
-              src={imagesList[currentImgIndex]} 
-              className={`h-72 max-w-full object-contain ${isOutOfStock ? 'grayscale opacity-50' : ''}`} 
-              onError={(e) => { 
-                e.target.onerror = null; 
-                e.target.src = 'https://ui-avatars.com/api/?name=No+Image&background=f3f4f6&color=9ca3af'; 
-              }} 
-              alt={activeName} 
-            />
+          <div className="relative bg-white border-b border-gray-100 h-80 select-none">
+            <div
+              ref={galleryRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                if (!el || !el.clientWidth || imagesList.length <= 1) return;
+                const idx = Math.min(imagesList.length - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
+                if (idx !== currentImgIndex) setCurrentImgIndex(idx);
+              }}
+              className="flex w-full h-full overflow-x-auto snap-x snap-mandatory no-scrollbar scroll-smooth"
+              style={{ touchAction: 'pan-x pan-y' }}
+            >
+              {imagesList.map((imgUrl, idx) => (
+                <div
+                  key={idx}
+                  className="w-full h-full shrink-0 snap-center flex items-center justify-center p-4 cursor-zoom-in"
+                  onClick={() => { setCurrentImgIndex(idx); setIsZoomed(true); }}
+                >
+                  <img
+                    src={imgUrl}
+                    className={`h-72 max-w-full object-contain ${isOutOfStock ? 'grayscale opacity-50' : ''}`}
+                    onError={(e) => {
+                      e.target.onerror = null;
+                      e.target.src = 'https://ui-avatars.com/api/?name=No+Image&background=f3f4f6&color=9ca3af';
+                    }}
+                    alt={activeName}
+                  />
+                </div>
+              ))}
+            </div>
             {isOutOfStock && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10 backdrop-blur-[1px]">
                 <span className="bg-red-600 text-white text-lg font-black px-6 py-2 rounded uppercase shadow-2xl transform -rotate-12 border-2 border-red-800 tracking-widest">
@@ -1774,21 +1803,30 @@ export function ProductDetailModal(props) {
             )}
             {imagesList.length > 1 && (
               <React.Fragment>
+                <span className="absolute top-3 left-3 bg-black/55 text-white text-[10px] font-black px-2 py-0.5 rounded-full pointer-events-none">
+                  {currentImgIndex + 1} / {imagesList.length}
+                </span>
                 <button 
                   onClick={(e) => { e.stopPropagation(); handlePrevImage(); }} 
-                  className="absolute left-3 bg-white bg-opacity-95 text-gray-800 font-black p-2.5 rounded-full shadow-md hover:bg-gray-50"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 bg-white/90 text-gray-800 font-black p-2 rounded-full shadow-md hover:bg-gray-50"
                 >
                   ←
                 </button>
                 <button 
                   onClick={(e) => { e.stopPropagation(); handleNextImage(); }} 
-                  className="absolute right-3 bg-white bg-opacity-95 text-gray-800 font-black p-2.5 rounded-full shadow-md hover:bg-gray-50"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-white/90 text-gray-800 font-black p-2 rounded-full shadow-md hover:bg-gray-50"
                 >
                   →
                 </button>
                 <div className="absolute bottom-3 flex gap-1.5 justify-center w-full">
                   {imagesList.map((_, idx) => (
-                    <div key={idx} className={`h-2 rounded-full transition-all ${idx === currentImgIndex ? 'w-5 bg-blue-900' : 'w-2 bg-gray-300'}`}></div> 
+                    <button
+                      type="button"
+                      key={idx}
+                      onClick={(e) => { e.stopPropagation(); scrollToImage(idx); }}
+                      className={`h-2 rounded-full transition-all ${idx === currentImgIndex ? 'w-5 bg-blue-900' : 'w-2 bg-gray-300'}`}
+                      aria-label={`Image ${idx + 1}`}
+                    ></button>
                   ))}
                 </div>
               </React.Fragment>
@@ -2175,6 +2213,18 @@ export function ProductDetailModal(props) {
         <div 
           className="fixed inset-0 bg-black bg-opacity-95 z-[90] flex flex-col justify-center items-center p-4 animate-fade-in cursor-zoom-out" 
           onClick={() => setIsZoomed(false)}
+          onTouchStart={(e) => {
+            if (e.touches && e.touches.length === 1) zoomTouchStartX.current = e.touches[0].clientX;
+          }}
+          onTouchEnd={(e) => {
+            if (zoomTouchStartX.current === null || !e.changedTouches || !e.changedTouches.length || imagesList.length <= 1) return;
+            const dx = zoomTouchStartX.current - e.changedTouches[0].clientX;
+            zoomTouchStartX.current = null;
+            if (Math.abs(dx) > 45) {
+              if (dx > 0) handleNextImage();
+              else handlePrevImage();
+            }
+          }}
         >
           <button className="absolute top-4 right-5 text-white font-black text-xl bg-gray-800 bg-opacity-50 w-10 h-10 rounded-full flex items-center justify-center shadow-md">
             ✕
