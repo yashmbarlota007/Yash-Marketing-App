@@ -1711,40 +1711,47 @@ export function ProductDetailModal(props) {
   const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-end justify-center animate-fade-in">
-      <div className="absolute inset-0" onClick={onClose}></div>
-      <div className="bg-white w-full max-w-md rounded-t-3xl overflow-hidden max-h-[88vh] flex flex-col animate-slide-up shadow-2xl relative z-10 font-sans">
-        <div className="w-12 h-1.5 bg-gray-300 rounded-full mx-auto my-3 cursor-pointer" onClick={onClose}></div>
-        <div className="absolute right-4 top-3 flex items-center gap-1.5 z-20">
-          {typeof onShareLink === 'function' && (
-            <button
-              type="button"
-              onClick={() => onShareLink(product, activeVariant)}
-              className="bg-blue-600 text-white font-black text-[10px] px-2.5 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-blue-700 active:scale-95"
-              title="Share or Copy Product URL Link"
-            >
-              🔗 Link
-            </button>
-          )}
-          {typeof onSharePdf === 'function' && (
-            <button
-              disabled={pdfSharing}
-              onClick={() => onSharePdf(product, activeVariant)}
-              className="bg-green-600 text-white font-black text-[10px] px-2.5 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-green-700 active:scale-95 disabled:opacity-60"
-              title="Share Product PDF on WhatsApp"
-            >
-              {pdfSharing ? '⏳ PDF' : '📄 PDF'}
-            </button>
-          )}
-          <button 
-            onClick={onClose} 
-            className="bg-gray-100 text-gray-700 font-extrabold w-8 h-8 rounded-full flex items-center justify-center shadow-sm hover:bg-gray-200"
+    <div className="fixed inset-0 bg-white z-[60] flex items-stretch justify-center animate-fade-in">
+      <div className="bg-white w-full max-w-md h-full flex flex-col animate-slide-up relative z-10 font-sans overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-gray-100 flex items-center justify-between bg-white shrink-0 z-20">
+          <button
+            type="button"
+            onClick={onClose}
+            className="bg-gray-100 hover:bg-gray-200 text-gray-800 font-black text-xs px-3 h-8 rounded-full flex items-center gap-1 active:scale-95"
           >
-            ✕
+            ← Back
           </button>
+          <div className="flex items-center gap-1.5">
+            {typeof onShareLink === 'function' && (
+              <button
+                type="button"
+                onClick={() => onShareLink(product, activeVariant)}
+                className="bg-blue-600 text-white font-black text-[10px] px-2.5 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-blue-700 active:scale-95"
+                title="Share or Copy Product URL Link"
+              >
+                🔗 Link
+              </button>
+            )}
+            {typeof onSharePdf === 'function' && (
+              <button
+                disabled={pdfSharing}
+                onClick={() => onSharePdf(product, activeVariant)}
+                className="bg-green-600 text-white font-black text-[10px] px-2.5 h-8 rounded-full flex items-center gap-1 shadow-sm hover:bg-green-700 active:scale-95 disabled:opacity-60"
+                title="Share Product PDF on WhatsApp"
+              >
+                {pdfSharing ? '⏳ PDF' : '📄 PDF'}
+              </button>
+            )}
+            <button 
+              onClick={onClose} 
+              className="bg-gray-100 text-gray-700 font-extrabold w-8 h-8 rounded-full flex items-center justify-center shadow-sm hover:bg-gray-200"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-y-auto no-scrollbar pb-48">
+        <div className="flex-1 overflow-y-auto no-scrollbar pb-6">
           <div 
             className="relative bg-white p-4 flex items-center justify-center border-b border-gray-100 h-80 select-none cursor-zoom-in" 
             onClick={() => setIsZoomed(true)}
@@ -2091,7 +2098,7 @@ export function ProductDetailModal(props) {
           </div>
         </div>
 
-        <div className="absolute bottom-0 left-0 right-0 bg-white border-t p-4 flex justify-between items-center z-30 shadow-inner">
+        <div className="shrink-0 bg-white border-t p-4 flex justify-between items-center z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
           {!globalProps.customerMode ? (
             <React.Fragment>
               <div>
