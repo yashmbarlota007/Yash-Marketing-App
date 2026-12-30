@@ -694,7 +694,7 @@ export function Catalog(props) {
 
     const inStockLocal = products.filter((p) => {
       const stockVal = getNum(getProp(p, 'Stock'));
-      return stockVal > 0 || isAlwaysLiveBrandProduct(p);
+      return isPromoter || stockVal > 0 || isAlwaysLiveBrandProduct(p);
     });
     const searchPool = [
       ...groupProductsByVariant(inStockLocal),
@@ -896,9 +896,9 @@ export function Catalog(props) {
     const stockVal = getNum(getProp(product, "Stock"));
     const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(product);
     const newQty = (updated[itemCode] ? updated[itemCode].qty : 0) + change;
-    const maxLimit = isAlwaysLiveBrand ? 99999 : stockVal;
+    const maxLimit = (isAlwaysLiveBrand || isPromoter) ? 99999 : stockVal;
     
-    if (newQty > maxLimit && maxLimit > 0 && !isAlwaysLiveBrand) {
+    if (newQty > maxLimit && maxLimit > 0 && !isAlwaysLiveBrand && !isPromoter) {
       return alert("Maximum stock limit reached!");
     }
     
@@ -943,7 +943,7 @@ export function Catalog(props) {
   // ==========================================
   const inStockFlat = products.filter((p) => {
     const stockVal = getNum(getProp(p, "Stock"));
-    return stockVal > 0 || isAlwaysLiveBrandProduct(p);
+    return isPromoter || stockVal > 0 || isAlwaysLiveBrandProduct(p);
   });
   
   const inStockProducts = groupProductsByVariant(inStockFlat);
@@ -968,8 +968,8 @@ export function Catalog(props) {
           const stockVal = getNum(getProp(activeVariant, "Stock"));
           const isNewItem = String(getProp(activeVariant, "IsNew")).toUpperCase() === "TRUE" || String(getProp(activeVariant, "Tags")).toUpperCase().includes("NEW");
           const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
-          const showOnOrder = isAlwaysLiveBrand && stockVal <= 0;
-          const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
+          const showOnOrder = (isAlwaysLiveBrand || isPromoter) && stockVal <= 0;
+          const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand && !isPromoter;
           const itemSchemes = getProductSchemes(activeVariant || p, schemes);
           const hasOffer = itemSchemes && itemSchemes.length > 0;
           const netRateInfo = (!globalProps.customerMode && !isPromoter) ? getProductNetRate(activeVariant || p, schemes) : null;
@@ -1218,9 +1218,8 @@ export function Catalog(props) {
       return 100;
     };
 
-    const types = [...new Set(inStockFlat.map((p) => {
-      return String(getProp(p, "Type") || getProp(p, "Category") || "").trim();
-    }).filter(Boolean))].sort((a, b) => {
+    const getItemCatLabel = (p) => String(getProp(p, "Type") || getProp(p, "Category") || (isPromoter ? (getProp(p, "Brand") || "Other") : "")).trim();
+    const types = [...new Set(inStockFlat.map(getItemCatLabel).filter(Boolean))].sort((a, b) => {
       const rankA = getCategoryRank(a);
       const rankB = getCategoryRank(b);
       if (rankA !== rankB) return rankA - rankB;
@@ -1241,10 +1240,10 @@ export function Catalog(props) {
           {types.map((type) => {
             const isSmartphone = /smartphone|mobile|motorola|iphone|i phone|poco/i.test(type);
             const cover = getSmartImage(inStockFlat.find((p) => {
-              return String(getProp(p, "Type") || getProp(p, "Category") || "").trim() === type;
+              return getItemCatLabel(p) === type;
             }));
             const categoryCount = inStockProducts.filter((p) => {
-              return String(getProp(p, "Type") || getProp(p, "Category") || "").trim() === type;
+              return getItemCatLabel(p) === type;
             }).length;
             
             return (
@@ -1292,7 +1291,7 @@ export function Catalog(props) {
   } else {
     // ACTIVE CATEGORY VIEW
     let displayProducts = inStockProducts.filter((p) => {
-      return String(getProp(p, "Type") || getProp(p, "Category") || "").trim() === selectedType;
+      return String(getProp(p, "Type") || getProp(p, "Category") || (isPromoter ? (getProp(p, "Brand") || "Other") : "")).trim() === selectedType;
     });
     
     const categoryBrands = [...new Set(displayProducts.map((p) => {
@@ -1719,8 +1718,8 @@ export function ProductDetailModal(props) {
   var activeType = String(getProp(activeVariant, "Type") || getProp(activeVariant, "Category") || "Accessories");
   var stockVal = getNum(getProp(activeVariant, "Stock"));
   const isAlwaysLiveBrand = isAlwaysLiveBrandProduct(activeVariant);
-  const showOnOrder = isAlwaysLiveBrand && stockVal <= 0;
-  const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand;
+  const showOnOrder = (isAlwaysLiveBrand || isPromoter) && stockVal <= 0;
+  const isOutOfStock = stockVal <= 0 && !isAlwaysLiveBrand && !isPromoter;
 
   return (
     <div className="fixed inset-0 bg-white z-[60] flex items-stretch justify-center animate-fade-in">
