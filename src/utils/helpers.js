@@ -45,18 +45,24 @@ export const getNum = (val) => {
  * Returns true if the product or brand supports "On Order" / always-live ordering
  * even when warehouse stock is 0 (Hikvision, Velocity, Stuffcool).
  */
+const ALWAYS_LIVE_BRANDS = ['HIKVISION', 'VELOCITY', 'STUFFCOOL'];
+
 export function isAlwaysLiveBrandProduct(productOrBrand) {
   if (!productOrBrand) return false;
   if (typeof productOrBrand === 'string') {
     const b = productOrBrand.toUpperCase();
-    return b.includes('HIKVISION') || b.includes('VELOCITY') || b.includes('STUFFCOOL');
+    return ALWAYS_LIVE_BRANDS.some((kw) => b.includes(kw));
   }
-  const brandStr = String(getProp(productOrBrand, 'Brand') || '').toUpperCase();
-  const nameStr = String(getProp(productOrBrand, 'ProductName') || '').toUpperCase();
-  return (
-    brandStr.includes('HIKVISION') || brandStr.includes('VELOCITY') || brandStr.includes('STUFFCOOL') ||
-    nameStr.includes('HIKVISION') || nameStr.includes('VELOCITY') || nameStr.includes('STUFFCOOL')
-  );
+  const brandStr = String(getProp(productOrBrand, 'Brand') || '').trim().toUpperCase();
+  if (brandStr) {
+    return ALWAYS_LIVE_BRANDS.some((kw) => brandStr.includes(kw));
+  }
+  const catStr = String(getProp(productOrBrand, 'Category') || '').trim().toUpperCase();
+  if (catStr && ALWAYS_LIVE_BRANDS.some((kw) => catStr.includes(kw))) {
+    return true;
+  }
+  const nameStr = String(getProp(productOrBrand, 'ProductName') || '').trim().toUpperCase();
+  return /^(HIKVISION|VELOCITY|STUFFCOOL)\b/.test(nameStr);
 }
 
 
